@@ -1,17 +1,18 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { PwaBanners } from './pwa/PwaBanners'
-import { DEMO_TENANT } from './data/demo'
+import { useTenant } from './lib/useTenant'
 import { PlayerHome } from './pages/PlayerHome'
 import { ReportForm } from './pages/ReportForm'
 import { ClubNews } from './pages/ClubNews'
 import { DirectionDashboard } from './pages/DirectionDashboard'
 
 export default function App() {
+  const tenant = useTenant()
   return (
     <div className="app">
       <header className="topbar">
         <span className="brand">⛳ FairwayReport</span>
-        <span className="tenant">{DEMO_TENANT.name}</span>
+        <span className="tenant">{tenant?.name ?? ''}</span>
       </header>
       <PwaBanners />
       <main className="content">

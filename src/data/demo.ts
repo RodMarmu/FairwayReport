@@ -1,4 +1,4 @@
-// Données de démo en attendant le backend (Supabase). Un "tenant" = un golf.
+// Catégories d'anomalies (seront paramétrables par golf dans le back office).
 export type Category = { id: string; label: string; icon: string; urgent?: boolean }
 
 export const CATEGORIES: Category[] = [
@@ -10,8 +10,4 @@ export const CATEGORIES: Category[] = [
   { id: 'danger', label: 'Danger immédiat', icon: '⚠️', urgent: true },
 ]
 
-export const DEMO_TENANT = {
-  id: 'vallee-verte',
-  name: 'Golf de la Vallée Verte',
-  holes: 18,
-}
+export const categoryOf = (id: string) => CATEGORIES.find((c) => c.id === id)

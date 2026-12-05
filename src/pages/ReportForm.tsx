@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CATEGORIES, DEMO_TENANT } from '../data/demo'
+import { CATEGORIES } from '../data/demo'
+import { useTenant } from '../lib/useTenant'
 import { addReport } from '../lib/reports'
 import { useOnline } from '../lib/useOnline'
 
@@ -17,6 +18,7 @@ async function compress(file: File, max = 1280): Promise<string> {
 
 export function ReportForm() {
   const online = useOnline()
+  const tenant = useTenant()
   const navigate = useNavigate()
   const [hole, setHole] = useState(1)
   const [category, setCategory] = useState<string | null>(null)
@@ -26,7 +28,7 @@ export function ReportForm() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!category) return
-    addReport({ tenantId: DEMO_TENANT.id, hole, category, description, photo })
+    addReport({ hole, category, description, photo })
     navigate('/')
   }
 
@@ -36,7 +38,7 @@ export function ReportForm() {
 
       <label htmlFor="hole">Trou</label>
       <select id="hole" value={hole} onChange={(e) => setHole(Number(e.target.value))}>
-        {Array.from({ length: DEMO_TENANT.holes }, (_, i) => (
+        {Array.from({ length: tenant?.holes ?? 18 }, (_, i) => (
           <option key={i + 1} value={i + 1}>Trou {i + 1}</option>
         ))}
       </select>

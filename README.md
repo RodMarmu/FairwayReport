@@ -10,6 +10,7 @@ PWA de signalement d'anomalies de parcours de golf (joueurs → direction), mult
 ## Démarrer
 
 ```bash
+cp .env.example .env.local   # puis renseigner l'URL et la Publishable key Supabase
 npm install
 npm run dev        # développement (le service worker est désactivé en dev)
 npm run build      # build de production + génération du service worker
@@ -22,7 +23,18 @@ npm run preview    # sert le build sur http://localhost:4173 pour tester l'insta
 - **Hors-ligne** : toute l'appli est mise en cache (précache Workbox). Les routes profondes (`/signaler`, `/direction`…) s'ouvrent sans réseau.
 - **File d'attente** : un signalement fait sans réseau est enregistré sur le téléphone (« En attente ») et envoyé automatiquement au retour de la connexion (`src/lib/reports.ts`, fonction `sendReport` à brancher sur le backend).
 - **Mises à jour** : bandeau « Nouvelle version disponible » ; l'utilisateur choisit quand recharger.
-- **Écrans de départ** : accueil joueur, formulaire de signalement (trou, catégorie, photo compressée, description), vie du club, tableau de bord direction (regroupement simple par trou + catégorie, en attendant la dédup IA).
+- **Écrans** : accueil joueur, formulaire de signalement (trou, catégorie, photo compressée, description), vie du club (contenu de démo), espace direction avec connexion par lien e-mail et tableau de bord en direct (statut des tickets, compteur de signalements, urgents en tête).
+
+## Base de données (Supabase)
+
+Les migrations sont dans `supabase/migrations/` (à exécuter dans l'ordre dans le SQL Editor, ou via `supabase db push`) :
+
+- `tenants` (golfs), `tenant_members` (comptes direction/personnel), `tickets` (problèmes regroupés), `reports` (signalements individuels).
+- RLS : la direction ne voit et ne modifie que les tickets de son golf. Les joueurs n'ont pas besoin de compte : ils envoient via la fonction `submit_report`.
+- `submit_report` regroupe un signalement avec un ticket ouvert du même trou et de la même catégorie (moins de 30 jours) et incrémente son compteur. « Danger immédiat » ouvre toujours un ticket urgent. Un renvoi du même signalement (même id) ne compte pas deux fois.
+- Photos : bucket privé `report-photos`.
+
+Pour donner l'accès direction à un compte : se connecter une fois sur `/direction`, puis lancer `supabase/setup-rattacher-direction.sql` avec son e-mail.
 
 ## Icônes
 

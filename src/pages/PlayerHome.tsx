@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useInstallPrompt } from '../pwa/useInstallPrompt'
 import { useReports } from '../lib/reports'
-import { CATEGORIES } from '../data/demo'
+import { categoryOf } from '../data/demo'
 
 export function PlayerHome() {
   const { canInstall, install, showIosHint } = useInstallPrompt()
@@ -40,13 +40,16 @@ export function PlayerHome() {
       ) : (
         <ul className="list">
           {reports.map((r) => {
-            const cat = CATEGORIES.find((c) => c.id === r.category)
+            const cat = categoryOf(r.category)
             return (
               <li key={r.id} className="card row">
                 <span className="ic">{cat?.icon}</span>
                 <div className="grow">
                   <strong>Trou {r.hole} · {cat?.label}</strong>
                   <div className="muted small">{r.description || 'Sans description'}</div>
+                  {r.reportCount && r.reportCount > 1 && (
+                    <div className="small seen">Déjà signalé par {r.reportCount} joueurs : la direction est prévenue.</div>
+                  )}
                 </div>
                 <span className={`pill ${r.status === 'envoye' ? 'pill-open' : 'pill-warn'}`}>
                   {r.status === 'envoye' ? 'Envoyé' : 'En attente'}

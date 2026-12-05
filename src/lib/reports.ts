@@ -1,7 +1,8 @@
 // Signalements stockés localement. Ils sont mis en file d'attente quand le joueur
 // n'a pas de réseau (fréquent sur un parcours) et envoyés dès le retour de la connexion.
-// L'envoi réel vers le backend sera branché dans sendReport().
+// L'envoi passe par la fonction submit_report de Supabase, qui regroupe les doublons.
 import { useSyncExternalStore } from 'react'
+import { supabase, TENANT_SLUG } from './supabase'
 
 export type Report = {
   id: string
@@ -9,9 +10,12 @@ export type Report = {
   hole: number
   category: string
   description: string
-  photo?: string // data URL compressée
+  photo?: string // data URL compressée, supprimée après envoi
   createdAt: string
   status: 'en_attente' | 'envoye'
+  /** Nombre total de joueurs ayant signalé ce problème (retour serveur). */
+  reportCount?: number
+  error?: string
 }
 
 const KEY = 'fr.reports.v1'
@@ -42,16 +46,28 @@ export function useReports(): Report[] {
   )
 }
 
-export function addReport(r: Omit<Report, 'id' | 'createdAt' | 'status'>) {
-  const report: Report = { ...r, id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: 'en_attente' }
+export function addReport(r: Omit<Report, 'id' | 'createdAt' | 'status' | 'tenantId'>) {
+  const report: Report = { ...r, tenantId: TENANT_SLUG, id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: 'en_attente' }
   save([report, ...cache])
   void flushQueue()
   return report
 }
 
-// À remplacer par l'appel au backend (insertion + déduplication IA côté serveur).
-async function sendReport(_r: Report): Promise<void> {
-  await new Promise((res) => setTimeout(res, 300))
+async function sendReport(r: Report): Promise<number> {
+  let photoPath: string | null = null
+  if (r.photo) {
+    photoPath = `${r.tenantId}/${r.id}.jpg`
+    const blob = await (await fetch(r.photo)).blob()
+    const { error } = await supabase.storage.from('report-photos').upload(photoPath, blob, { contentType: 'image/jpeg', upsert: false })
+    // "Duplicate" = photo déjà envoyée lors d'une tentative précédente.
+    if (error && !/exists|duplicate/i.test(error.message)) throw error
+  }
+  const { data, error } = await supabase.rpc('submit_report', {
+    p_id: r.id, p_tenant_slug: r.tenantId, p_hole: r.hole, p_category: r.category,
+    p_description: r.description, p_photo_path: photoPath,
+  })
+  if (error) throw error
+  return (data as { report_count: number }[])[0]?.report_count ?? 1
 }
 
 let flushing = false
@@ -60,14 +76,19 @@ export async function flushQueue() {
   flushing = true
   try {
     for (const r of cache.filter((x) => x.status === 'en_attente')) {
-      await sendReport(r)
-      save(cache.map((x) => (x.id === r.id ? { ...x, status: 'envoye' } : x)))
+      try {
+        const reportCount = await sendReport(r)
+        save(cache.map((x) => (x.id === r.id ? { ...x, status: 'envoye', reportCount, photo: undefined, error: undefined } : x)))
+      } catch (e) {
+        // On garde le signalement en attente ; nouvel essai au prochain retour réseau ou à l'ouverture.
+        save(cache.map((x) => (x.id === r.id ? { ...x, error: e instanceof Error ? e.message : String(e) } : x)))
+        if (!navigator.onLine) break
+      }
     }
-  } catch {
-    // On réessaiera au prochain retour en ligne.
   } finally {
     flushing = false
   }
 }
 
 window.addEventListener('online', () => void flushQueue())
+void flushQueue()
