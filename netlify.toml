@@ -1,0 +1,40 @@
+# Déploiement Netlify : chaque push sur main remet le site en ligne automatiquement.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Valeurs publiques (elles sont de toute façon incluses dans l'appli envoyée au navigateur).
+  # Ne jamais mettre ici la clé secrète Supabase (sb_secret_…).
+  VITE_SUPABASE_URL = "https://depmqzvbfrfgkbbievvn.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_m1wuxAWfBwDwsUItgs0gVA_oCbwjSj6"
+  VITE_TENANT_SLUG = "vallee-verte"
+
+# Application à page unique : toutes les routes renvoient index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Le service worker et le manifest ne doivent jamais être gardés en cache par le navigateur,
+# sinon les mises à jour n'arrivent pas.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Content-Type = "application/manifest+json"
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), geolocation=(self)"

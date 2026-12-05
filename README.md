@@ -28,6 +28,12 @@ npm run preview    # sert le build sur http://localhost:4173 pour tester l'insta
 - **Gamification** : joueur identifié par un jeton secret stocké sur le téléphone (pas de compte), pseudo modifiable, points (+10 signalement, +5 photo, +5 premier à signaler, +5 quand c'est résolu ; un même problème ne compte qu'une fois, 10 par jour max), niveaux, badges, classement du club (mois / depuis le début).
 - **Écrans** : accueil joueur, formulaire de signalement (trou, catégorie, photo compressée, description), vie du club (contenu de démo), espace direction avec connexion par lien e-mail et tableau de bord en direct (statut des tickets, compteur de signalements, urgents en tête).
 
+## Mise en ligne (Netlify)
+
+`netlify.toml` contient tout : build, routes de la SPA, en-têtes de cache du service worker et variables publiques Supabase. Sur Netlify : « Add new site » → « Import an existing project » → GitHub → ce dépôt, sans rien changer. Chaque push sur `main` redéploie le site.
+
+Après le premier déploiement, ajouter l'adresse du site dans Supabase → Authentication → URL Configuration (Site URL + Redirect URLs `https://<site>.netlify.app/**`) pour la connexion Direction.
+
 ## Base de données (Supabase)
 
 Les migrations sont dans `supabase/migrations/` (à exécuter dans l'ordre dans le SQL Editor, ou via `supabase db push`) :
