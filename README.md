@@ -23,6 +23,7 @@ npm run preview    # sert le build sur http://localhost:4173 pour tester l'insta
 - **Hors-ligne** : toute l'appli est mise en cache (précache Workbox). Les routes profondes (`/signaler`, `/direction`…) s'ouvrent sans réseau.
 - **File d'attente** : un signalement fait sans réseau est enregistré sur le téléphone (« En attente ») et envoyé automatiquement au retour de la connexion (`src/lib/reports.ts`, fonction `sendReport` à brancher sur le backend).
 - **Mises à jour** : bandeau « Nouvelle version disponible » ; l'utilisateur choisit quand recharger.
+- **Back office direction** (`/direction`) : liste des tickets (ouverts / urgents / résolus), fiche ticket avec tous les signalements, photos, historique des statuts et notes internes ; publications « Vie du club » (actus, compétitions, fermetures de trous ou du parcours, club house) avec brouillon et masquage automatique ; réglages du golf (nom, nombre de trous, état du parcours du jour).
 - **Écrans** : accueil joueur, formulaire de signalement (trou, catégorie, photo compressée, description), vie du club (contenu de démo), espace direction avec connexion par lien e-mail et tableau de bord en direct (statut des tickets, compteur de signalements, urgents en tête).
 
 ## Base de données (Supabase)

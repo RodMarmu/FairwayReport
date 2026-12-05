@@ -4,7 +4,11 @@ import { useTenant } from './lib/useTenant'
 import { PlayerHome } from './pages/PlayerHome'
 import { ReportForm } from './pages/ReportForm'
 import { ClubNews } from './pages/ClubNews'
-import { DirectionDashboard } from './pages/DirectionDashboard'
+import { DirectionLayout } from './pages/direction/DirectionLayout'
+import { Tickets } from './pages/direction/Tickets'
+import { TicketDetail } from './pages/direction/TicketDetail'
+import { ClubAdmin } from './pages/direction/ClubAdmin'
+import { GolfSettings } from './pages/direction/GolfSettings'
 
 export default function App() {
   const tenant = useTenant()
@@ -20,7 +24,12 @@ export default function App() {
           <Route path="/" element={<PlayerHome />} />
           <Route path="/signaler" element={<ReportForm />} />
           <Route path="/club" element={<ClubNews />} />
-          <Route path="/direction" element={<DirectionDashboard />} />
+          <Route path="/direction" element={<DirectionLayout />}>
+            <Route index element={<Tickets />} />
+            <Route path="tickets/:id" element={<TicketDetail />} />
+            <Route path="club" element={<ClubAdmin />} />
+            <Route path="golf" element={<GolfSettings />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
