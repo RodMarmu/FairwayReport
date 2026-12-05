@@ -3,13 +3,16 @@
 // Compare le signalement (texte + photo) aux tickets ouverts du même trou et décide
 // s'il s'agit du même problème qu'un ticket existant, ou d'un problème distinct.
 //
-// Secrets nécessaires (Supabase → Edge Functions → Secrets) : ANTHROPIC_API_KEY.
+// Secrets (Supabase → Edge Functions → Secrets) : ANTHROPIC_API_KEY (obligatoire),
+// AI_MODEL (facultatif, par défaut claude-haiku-5-5 ; ex. claude-opus-5-5 pour un tri plus fin).
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement par Supabase.
 
 import Anthropic from 'npm:@anthropic-ai/sdk@1'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const MODEL = 'claude-opus-5-5'
+const MODEL = Deno.env.get('AI_MODEL') || 'claude-haiku-5-5'
+// Le repli automatique en cas de refus n'existe que sur certains modèles (pas sur Haiku).
+const SERVER_FALLBACK = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'].includes(MODEL)
 const MERGE_MIN_CONFIDENCE = 0.7 // en dessous, on ne regroupe pas vers un autre ticket
 const SPLIT_MIN_CONFIDENCE = 0.6 // en dessous, on garde le regroupement automatique
 
@@ -128,8 +131,7 @@ Deno.serve(async (req) => {
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 4000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...(SERVER_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       system: SYSTEM,
       messages: [{ role: 'user', content }],
