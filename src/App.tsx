@@ -4,6 +4,7 @@ import { useTenant } from './lib/useTenant'
 import { PlayerHome } from './pages/PlayerHome'
 import { ReportForm } from './pages/ReportForm'
 import { ClubNews } from './pages/ClubNews'
+import { Game } from './pages/Game'
 import { DirectionLayout } from './pages/direction/DirectionLayout'
 import { Tickets } from './pages/direction/Tickets'
 import { TicketDetail } from './pages/direction/TicketDetail'
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/" element={<PlayerHome />} />
           <Route path="/signaler" element={<ReportForm />} />
           <Route path="/club" element={<ClubNews />} />
+          <Route path="/jeu" element={<Game />} />
           <Route path="/direction" element={<DirectionLayout />}>
             <Route index element={<Tickets />} />
             <Route path="tickets/:id" element={<TicketDetail />} />
@@ -37,6 +39,7 @@ export default function App() {
         <NavLink to="/" end><span className="ic">🏠</span>Accueil</NavLink>
         <NavLink to="/signaler"><span className="ic">📸</span>Signaler</NavLink>
         <NavLink to="/club"><span className="ic">📣</span>Club</NavLink>
+        <NavLink to="/jeu"><span className="ic">🏅</span>Classement</NavLink>
         <NavLink to="/direction"><span className="ic">📊</span>Direction</NavLink>
       </nav>
     </div>

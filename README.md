@@ -24,6 +24,8 @@ npm run preview    # sert le build sur http://localhost:4173 pour tester l'insta
 - **File d'attente** : un signalement fait sans réseau est enregistré sur le téléphone (« En attente ») et envoyé automatiquement au retour de la connexion (`src/lib/reports.ts`, fonction `sendReport` à brancher sur le backend).
 - **Mises à jour** : bandeau « Nouvelle version disponible » ; l'utilisateur choisit quand recharger.
 - **Back office direction** (`/direction`) : liste des tickets (ouverts / urgents / résolus), fiche ticket avec tous les signalements, photos, historique des statuts et notes internes ; publications « Vie du club » (actus, compétitions, fermetures de trous ou du parcours, club house) avec brouillon et masquage automatique ; réglages du golf (nom, nombre de trous, état du parcours du jour).
+- **Suivi joueur** : chaque signalement affiche l'état du ticket (envoyé, pris en compte, en cours, résolu) et un message « problème résolu, merci » apparaît quand la direction le clôture.
+- **Gamification** : joueur identifié par un jeton secret stocké sur le téléphone (pas de compte), pseudo modifiable, points (+10 signalement, +5 photo, +5 premier à signaler, +5 quand c'est résolu ; un même problème ne compte qu'une fois, 10 par jour max), niveaux, badges, classement du club (mois / depuis le début).
 - **Écrans** : accueil joueur, formulaire de signalement (trou, catégorie, photo compressée, description), vie du club (contenu de démo), espace direction avec connexion par lien e-mail et tableau de bord en direct (statut des tickets, compteur de signalements, urgents en tête).
 
 ## Base de données (Supabase)

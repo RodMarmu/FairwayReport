@@ -121,3 +121,26 @@ p { margin: 4px 0; }
 .card.closure { border-color: #fab219; background: #fffaf0; }
 .meta { color: var(--brand); font-weight: 600; margin-top: 2px; }
 .body { white-space: pre-line; color: var(--text-2); margin-top: 6px; }
+
+/* ---------- Suivi & gamification ---------- */
+.pill-info { background: #e8f1fc; color: #1f5fae; }
+.celebrate { display: flex; align-items: center; gap: 12px; background: var(--brand-light); border-color: var(--brand); }
+.celebrate.resolved { background: #e9f8e9; border-color: var(--good); }
+.game-teaser { border-color: var(--brand); }
+.hero { display: flex; gap: 14px; align-items: flex-start; }
+.hero-level { font-size: 44px; line-height: 1; }
+.pseudo { font-size: 18px; }
+.big-points { font-size: 32px; font-weight: 800; color: var(--brand); margin: 4px 0; }
+.bar { height: 8px; border-radius: 8px; background: var(--grid); overflow: hidden; margin: 6px 0; }
+.bar span { display: block; height: 100%; background: var(--brand); border-radius: 8px; }
+.pseudo-form { display: flex; gap: 8px; }
+.pseudo-form input { flex: 1; border: 1px solid var(--grid); border-radius: 10px; padding: 9px; font: inherit; font-size: 16px; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.badge { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; opacity: .55; }
+.badge.got { opacity: 1; border-color: var(--brand); background: var(--brand-soft); }
+.badge strong { font-size: 13px; }
+.board .rank { width: 28px; text-align: center; font-weight: 800; font-size: 16px; }
+.board .me { border-color: var(--brand); background: var(--brand-soft); }
+.rules { list-style: none; display: grid; gap: 6px; }
+.rules strong { color: var(--brand); display: inline-block; min-width: 34px; }
+.tabbar a { font-size: 10.5px; }

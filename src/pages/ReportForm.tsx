@@ -29,7 +29,7 @@ export function ReportForm() {
     e.preventDefault()
     if (!category) return
     addReport({ hole, category, description, photo })
-    navigate('/')
+    navigate(online ? '/?merci=1' : '/?merci=hors-ligne')
   }
 
   return (

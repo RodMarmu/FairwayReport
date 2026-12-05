@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase'
 import type { DirectionContext } from './DirectionLayout'
 import { STATUS_LABEL, StatusSelect, type Status, type Ticket } from './Tickets'
 
-type Report = { id: string; description: string; photo_path: string | null; created_at: string }
+type Report = { id: string; description: string; photo_path: string | null; created_at: string; players: { pseudo: string } | null }
 type Event = { id: number; kind: 'statut' | 'note'; status: Status | null; note: string | null; user_id: string | null; created_at: string }
 
 export function TicketDetail() {
@@ -25,13 +25,13 @@ export function TicketDetail() {
     if (!id) return
     const [t, r, e] = await Promise.all([
       supabase.from('tickets').select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at').eq('id', id).maybeSingle(),
-      supabase.from('reports').select('id, description, photo_path, created_at').eq('ticket_id', id).order('created_at', { ascending: false }),
+      supabase.from('reports').select('id, description, photo_path, created_at, players(pseudo)').eq('ticket_id', id).order('created_at', { ascending: false }),
       supabase.from('ticket_events').select('id, kind, status, note, user_id, created_at').eq('ticket_id', id).order('created_at'),
     ])
     const err = t.error ?? r.error ?? e.error
     if (err) { setError(err.message); return }
     setTicket(t.data as Ticket | null)
-    setReports((r.data ?? []) as Report[])
+    setReports((r.data ?? []) as unknown as Report[])
     setEvents((e.data ?? []) as Event[])
     // Photos privées : liens signés valables 1 heure.
     const paths = (r.data ?? []).map((x) => x.photo_path).filter((p): p is string => !!p)
@@ -87,7 +87,7 @@ export function TicketDetail() {
       <ul className="list">
         {reports.map((r) => (
           <li key={r.id} className="card">
-            <div className="muted small">{fmtDate(r.created_at)}</div>
+            <div className="muted small">{fmtDate(r.created_at)}{r.players ? ` · ${r.players.pseudo}` : ''}</div>
             <p>{r.description || <em className="muted">Sans description</em>}</p>
             {r.photo_path && photos[r.photo_path] && (
               <button className="photo-btn" onClick={() => setZoom(photos[r.photo_path!])} aria-label="Agrandir la photo">

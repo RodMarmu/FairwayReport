@@ -3,6 +3,7 @@
 // L'envoi passe par la fonction submit_report de Supabase, qui regroupe les doublons.
 import { useSyncExternalStore } from 'react'
 import { supabase, TENANT_SLUG } from './supabase'
+import { playerToken } from './player'
 
 export type Report = {
   id: string
@@ -15,6 +16,11 @@ export type Report = {
   status: 'en_attente' | 'envoye'
   /** Nombre total de joueurs ayant signalé ce problème (retour serveur). */
   reportCount?: number
+  /** Statut du ticket côté direction (synchronisé). */
+  ticketStatus?: 'nouveau' | 'pris_en_compte' | 'en_cours' | 'resolu'
+  resolvedAt?: string | null
+  /** Le joueur a déjà vu le message « résolu, merci ». */
+  resolvedSeen?: boolean
   error?: string
 }
 
@@ -64,7 +70,7 @@ async function sendReport(r: Report): Promise<number> {
   }
   const { data, error } = await supabase.rpc('submit_report', {
     p_id: r.id, p_tenant_slug: r.tenantId, p_hole: r.hole, p_category: r.category,
-    p_description: r.description, p_photo_path: photoPath,
+    p_description: r.description, p_photo_path: photoPath, p_player_token: playerToken,
   })
   if (error) throw error
   return (data as { report_count: number }[])[0]?.report_count ?? 1
@@ -78,7 +84,7 @@ export async function flushQueue() {
     for (const r of cache.filter((x) => x.status === 'en_attente')) {
       try {
         const reportCount = await sendReport(r)
-        save(cache.map((x) => (x.id === r.id ? { ...x, status: 'envoye', reportCount, photo: undefined, error: undefined } : x)))
+        save(cache.map((x) => (x.id === r.id ? { ...x, status: 'envoye', ticketStatus: x.ticketStatus ?? 'nouveau', reportCount, photo: undefined, error: undefined } : x)))
       } catch (e) {
         // On garde le signalement en attente ; nouvel essai au prochain retour réseau ou à l'ouverture.
         save(cache.map((x) => (x.id === r.id ? { ...x, error: e instanceof Error ? e.message : String(e) } : x)))
@@ -90,5 +96,34 @@ export async function flushQueue() {
   }
 }
 
-window.addEventListener('online', () => void flushQueue())
-void flushQueue()
+// Récupère l'état des tickets liés à mes signalements (pris en compte, résolu…).
+let syncing = false
+export async function syncStatuses() {
+  if (syncing || !navigator.onLine || !cache.some((r) => r.status === 'envoye')) return
+  syncing = true
+  try {
+    const { data, error } = await supabase.rpc('my_reports', { p_tenant_slug: TENANT_SLUG, p_player_token: playerToken })
+    if (error || !data) return
+    const byId = new Map((data as { report_id: string; status: Report['ticketStatus']; report_count: number; resolved_at: string | null }[])
+      .map((d) => [d.report_id, d]))
+    let changed = false
+    const next = cache.map((r) => {
+      const d = byId.get(r.id)
+      if (!d || (d.status === r.ticketStatus && d.report_count === r.reportCount)) return r
+      changed = true
+      return { ...r, ticketStatus: d.status, reportCount: d.report_count, resolvedAt: d.resolved_at }
+    })
+    if (changed) save(next)
+  } finally {
+    syncing = false
+  }
+}
+
+export function markResolvedSeen(ids: string[]) {
+  save(cache.map((r) => (ids.includes(r.id) ? { ...r, resolvedSeen: true } : r)))
+}
+
+window.addEventListener('online', () => void flushQueue().then(syncStatuses))
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void syncStatuses() })
+setInterval(() => { if (document.visibilityState === 'visible') void syncStatuses() }, 60_000)
+void flushQueue().then(syncStatuses)

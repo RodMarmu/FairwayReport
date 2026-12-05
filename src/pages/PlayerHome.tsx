@@ -1,8 +1,10 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useInstallPrompt } from '../pwa/useInstallPrompt'
-import { useReports } from '../lib/reports'
+import { markResolvedSeen, syncStatuses, useReports, type Report } from '../lib/reports'
 import { categoryOf } from '../data/demo'
-import { KIND, usePosts } from '../lib/posts'
+import { fmtDate, KIND, usePosts } from '../lib/posts'
+import { levelOf, POINTS, useProfile } from '../lib/player'
 import { useTenant } from '../lib/useTenant'
 
 const COURSE = {
@@ -11,19 +13,61 @@ const COURSE = {
   ferme: { cls: 'pill-crit', label: '● Fermé' },
 } as const
 
+function statusPill(r: Report) {
+  if (r.status === 'en_attente') return { cls: 'pill-warn', label: 'En attente d\'envoi' }
+  switch (r.ticketStatus) {
+    case 'resolu': return { cls: 'pill-open', label: 'Résolu ✓' }
+    case 'en_cours': return { cls: 'pill-info', label: 'En cours' }
+    case 'pris_en_compte': return { cls: 'pill-info', label: 'Pris en compte' }
+    default: return { cls: 'pill-muted', label: 'Envoyé' }
+  }
+}
+
 export function PlayerHome() {
   const { canInstall, install, showIosHint } = useInstallPrompt()
   const reports = useReports()
   const tenant = useTenant()
   const { posts } = usePosts(tenant?.id)
+  const { profile } = useProfile()
+  const [params, setParams] = useSearchParams()
+  const thanks = params.get('merci')
+
+  useEffect(() => { void syncStatuses() }, [])
+
   const now = new Date()
   const closures = (posts ?? []).filter((p) => p.kind === 'fermeture' && p.published
     && (!p.ends_at || new Date(p.ends_at) > now) && (!p.event_at || new Date(p.event_at) <= now))
   const course = COURSE[tenant?.course_status ?? 'ouvert']
+  const newlyResolved = reports.filter((r) => r.ticketStatus === 'resolu' && !r.resolvedSeen)
   const pending = reports.filter((r) => r.status === 'en_attente').length
+  const level = levelOf(profile?.points ?? 0)
 
   return (
     <>
+      {thanks && (
+        <div className="card celebrate">
+          <span className="ic">🎉</span>
+          <div className="grow">
+            <strong>Merci ! +{POINTS.report} points</strong>
+            <div className="small">{thanks === 'hors-ligne'
+              ? 'Ton signalement partira dès que tu retrouveras du réseau.'
+              : 'La direction est prévenue. Tu seras informé quand ce sera réglé.'}</div>
+          </div>
+          <button className="link small" onClick={() => setParams({})}>OK</button>
+        </div>
+      )}
+
+      {newlyResolved.map((r) => (
+        <div key={r.id} className="card celebrate resolved">
+          <span className="ic">✅</span>
+          <div className="grow">
+            <strong>Problème résolu au trou {r.hole}</strong>
+            <div className="small">{categoryOf(r.category)?.label} : la direction l'a traité grâce à ton signalement. +{POINTS.resolved} points !</div>
+          </div>
+          <button className="link small" onClick={() => markResolvedSeen([r.id])}>OK</button>
+        </div>
+      ))}
+
       {canInstall && (
         <div className="card install">
           <div>
@@ -55,27 +99,38 @@ export function PlayerHome() {
         </div>
       ))}
 
+      <Link to="/jeu" className="card row plain game-teaser">
+        <span className="ic">{level.icon}</span>
+        <div className="grow">
+          <strong>{profile?.points ?? 0} points · {level.name}</strong>
+          <div className="muted small">
+            {profile?.rank ? `${profile.rank}ᵉ du club sur ${profile.players}` : 'Signale un problème pour entrer au classement'}
+          </div>
+        </div>
+        <span className="muted">›</span>
+      </Link>
+
       <h2>Mes signalements</h2>
-      {pending > 0 && <p className="muted">{pending} en attente d'envoi</p>}
+      {pending > 0 && <p className="muted small">{pending} en attente d'envoi</p>}
       {reports.length === 0 ? (
         <p className="muted">Aucun signalement pour l'instant.</p>
       ) : (
         <ul className="list">
           {reports.map((r) => {
             const cat = categoryOf(r.category)
+            const pill = statusPill(r)
             return (
               <li key={r.id} className="card row">
                 <span className="ic">{cat?.icon}</span>
                 <div className="grow">
                   <strong>Trou {r.hole} · {cat?.label}</strong>
-                  <div className="muted small">{r.description || 'Sans description'}</div>
-                  {r.reportCount && r.reportCount > 1 && (
-                    <div className="small seen">Déjà signalé par {r.reportCount} joueurs : la direction est prévenue.</div>
+                  <div className="muted small">{fmtDate(r.createdAt)}{r.description ? ` · ${r.description}` : ''}</div>
+                  {r.ticketStatus === 'resolu' && r.resolvedAt && <div className="small seen">Résolu le {fmtDate(r.resolvedAt)}</div>}
+                  {r.ticketStatus !== 'resolu' && r.reportCount && r.reportCount > 1 && (
+                    <div className="small seen">Signalé par {r.reportCount} joueurs</div>
                   )}
                 </div>
-                <span className={`pill ${r.status === 'envoye' ? 'pill-open' : 'pill-warn'}`}>
-                  {r.status === 'envoye' ? 'Envoyé' : 'En attente'}
-                </span>
+                <span className={`pill ${pill.cls}`}>{pill.label}</span>
               </li>
             )
           })}
