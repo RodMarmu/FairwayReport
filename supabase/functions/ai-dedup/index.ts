@@ -1,0 +1,166 @@
+// Fonction serveur Supabase (Deno) : déduplication d'un signalement par IA.
+// Appelée par l'appli juste après l'envoi d'un signalement : { report_id }.
+// Compare le signalement (texte + photo) aux tickets ouverts du même trou et décide
+// s'il s'agit du même problème qu'un ticket existant, ou d'un problème distinct.
+//
+// Secrets nécessaires (Supabase → Edge Functions → Secrets) : ANTHROPIC_API_KEY.
+// SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement par Supabase.
+
+import Anthropic from 'npm:@anthropic-ai/sdk@1'
+import { createClient } from 'npm:@supabase/supabase-js@2'
+
+const MODEL = 'claude-opus-5-5'
+const MERGE_MIN_CONFIDENCE = 0.7 // en dessous, on ne regroupe pas vers un autre ticket
+const SPLIT_MIN_CONFIDENCE = 0.6 // en dessous, on garde le regroupement automatique
+
+const CATEGORY_LABEL: Record<string, string> = {
+  bunker: 'Bunker', green: 'Green abîmé', arrosage: 'Arrosage', arbre: 'Arbre / branche',
+  signaletique: 'Signalétique', danger: 'Danger immédiat',
+}
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+type Candidate = {
+  id: string; category: string; urgent: boolean; report_count: number; summary: string | null
+  descriptions: string[]; photo_path: string | null; other_reports: number
+}
+type Context = {
+  report: { id: string; hole: number; category: string; description: string; photo_path: string | null
+    ticket_id: string; checked: boolean; age_minutes: number; golf: string } | null
+  candidates: Candidate[]
+}
+type Decision = { match: string; confidence: number; reason: string; summary: string; urgent: boolean }
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    match: { type: 'string', description: 'Identifiant du ticket (T1, T2…) qui décrit le même problème, ou "aucun".' },
+    confidence: { type: 'number', description: 'Confiance dans la décision, entre 0 et 1.' },
+    reason: { type: 'string', description: 'Justification courte en français (une phrase).' },
+    summary: { type: 'string', description: 'Résumé en une phrase, en français, du problème du ticket final (en combinant les signalements).' },
+    urgent: { type: 'boolean', description: 'true seulement si le problème met des personnes en danger immédiat.' },
+  },
+  required: ['match', 'confidence', 'reason', 'summary', 'urgent'],
+  additionalProperties: false,
+}
+
+const SYSTEM = `Tu aides la direction d'un golf à trier les signalements d'anomalies du parcours envoyés par les joueurs depuis leur téléphone.
+On te donne un nouveau signalement et les tickets encore ouverts sur le même trou. Plusieurs joueurs signalent souvent le même problème avec des mots, des catégories ou des photos différents : la direction veut un seul ticket par problème réel, avec un compteur de signalements.
+
+Décide si le nouveau signalement décrit le MÊME problème physique qu'un des tickets (même objet, même endroit du trou, même nature), ou un problème distinct.
+- Deux défauts différents sur le même trou (ex. bunker de gauche et bunker de droite, ou trou de taupe et arroseur cassé) sont des problèmes distincts.
+- La catégorie choisie par le joueur peut être fausse : fie-toi surtout à la description et aux photos.
+- Un signalement sans description ni photo, de même catégorie qu'un ticket du même trou, est probablement le même problème (confiance moyenne).
+- En cas de doute réel, réponds "aucun" avec une confiance basse : un doublon coûte moins cher à la direction qu'un problème masqué.
+Le résumé doit être factuel et utile au greenkeeper (quoi, où), sans inventer de détail.`
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method !== 'POST') return json({ error: 'POST attendu' }, 405)
+
+  let reportId: string
+  try {
+    reportId = (await req.json()).report_id
+    if (!/^[0-9a-f-]{36}$/i.test(reportId)) throw new Error()
+  } catch {
+    return json({ error: 'report_id invalide' }, 400)
+  }
+
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
+  })
+
+  const { data: ctx, error: ctxErr } = await db.rpc('ai_context', { p_report: reportId })
+  if (ctxErr) return json({ error: ctxErr.message }, 500)
+  const { report, candidates } = ctx as Context
+  // Garde-fous : signalement inconnu, déjà traité, ou trop ancien (évite les appels répétés).
+  if (!report) return json({ status: 'inconnu' }, 404)
+  if (report.checked) return json({ status: 'deja_traite' })
+  if (report.age_minutes > 24 * 60) return json({ status: 'trop_ancien' })
+
+  const skip = async (why: string) => {
+    await db.rpc('ai_skip', { p_report: reportId, p_reason: why })
+    return json({ status: 'ignore', reason: why })
+  }
+  if (report.category === 'danger') return skip('Danger immédiat : toujours un ticket séparé')
+  // Tickets comparables : ceux qui contiennent d'autres signalements que celui-ci.
+  const options = candidates.filter((c) => c.other_reports > 0)
+  if (options.length === 0) return skip('Aucun autre ticket ouvert sur ce trou')
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
+  if (!apiKey) return skip('IA non configurée (clé ANTHROPIC_API_KEY absente)')
+
+  // Liens signés temporaires pour que l'IA puisse voir les photos privées.
+  const paths = [report.photo_path, ...options.map((c) => c.photo_path)].filter((p): p is string => !!p)
+  const signed: Record<string, string> = {}
+  if (paths.length) {
+    const { data } = await db.storage.from('report-photos').createSignedUrls(paths, 600)
+    for (const s of data ?? []) if (s.signedUrl && s.path) signed[s.path] = s.signedUrl
+  }
+
+  const content: Anthropic.Beta.BetaContentBlockParam[] = []
+  const text = (t: string) => content.push({ type: 'text', text: t })
+  const image = (path: string | null) => {
+    if (path && signed[path]) content.push({ type: 'image', source: { type: 'url', url: signed[path] } })
+  }
+  text(`Golf : ${report.golf}. Trou ${report.hole}.\n\nNOUVEAU SIGNALEMENT\nCatégorie choisie : ${CATEGORY_LABEL[report.category] ?? report.category}\nDescription : ${report.description || '(aucune)'}\nPhoto : ${report.photo_path && signed[report.photo_path] ? 'ci-dessous' : 'aucune'}`)
+  image(report.photo_path)
+  const labels = new Map<string, string>()
+  options.forEach((c, i) => {
+    const label = `T${i + 1}`
+    labels.set(label, c.id)
+    text(`\nTICKET ${label} (ouvert, ${c.other_reports} signalement(s))\nCatégorie : ${CATEGORY_LABEL[c.category] ?? c.category}\n` +
+      (c.summary ? `Résumé : ${c.summary}\n` : '') +
+      `Descriptions des joueurs : ${c.descriptions.length ? c.descriptions.map((d) => `« ${d} »`).join(' ; ') : '(aucune)'}\n` +
+      `Photo : ${c.photo_path && signed[c.photo_path] ? 'ci-dessous' : 'aucune'}`)
+    image(c.photo_path)
+  })
+  text(`\nRéponds avec le ticket qui décrit le même problème (${[...labels.keys()].join(', ')}) ou "aucun".`)
+
+  const client = new Anthropic({ apiKey })
+  let decision: Decision
+  try {
+    const res = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 4000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      system: SYSTEM,
+      messages: [{ role: 'user', content }],
+    })
+    if (res.stop_reason === 'refusal') return skip('IA : demande refusée')
+    const block = res.content.find((b) => b.type === 'text')
+    if (!block || block.type !== 'text') return skip('IA : réponse vide')
+    decision = JSON.parse(block.text) as Decision
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) return json({ status: 'reessayer_plus_tard' }, 503)
+    if (e instanceof Anthropic.APIError) return skip(`IA indisponible (${e.status})`)
+    return skip('IA : réponse illisible')
+  }
+
+  const confidence = Math.max(0, Math.min(1, Number(decision.confidence) || 0))
+  const matched = labels.get(decision.match.trim().toUpperCase()) ?? null
+  const assigned = report.ticket_id
+  let target: string | null
+  if (matched && confidence >= MERGE_MIN_CONFIDENCE) target = matched
+  else if (!matched && confidence >= SPLIT_MIN_CONFIDENCE) target = null // problème distinct
+  else target = assigned // doute : on garde l'affectation actuelle
+
+  // Le ticket propre au signalement (sans autre signalement) n'est pas une option : "null" = rester seul.
+  if (target === assigned && !options.some((c) => c.id === assigned)) target = null
+
+  const { data: finalTicket, error } = await db.rpc('ai_apply', {
+    p_report: reportId, p_target: target, p_score: confidence,
+    p_reason: String(decision.reason ?? '').slice(0, 500),
+    p_summary: String(decision.summary ?? '').slice(0, 300),
+    p_urgent: decision.urgent === true,
+  })
+  if (error) return json({ error: error.message }, 500)
+  return json({ status: 'ok', ticket_id: finalTicket, merged: target !== null && target !== assigned, confidence })
+})

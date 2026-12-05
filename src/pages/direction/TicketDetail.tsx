@@ -7,7 +7,7 @@ import type { DirectionContext } from './DirectionLayout'
 import { STATUS_LABEL, StatusSelect, type Status, type Ticket } from './Tickets'
 
 type Report = { id: string; description: string; photo_path: string | null; created_at: string; players: { pseudo: string } | null }
-type Event = { id: number; kind: 'statut' | 'note'; status: Status | null; note: string | null; user_id: string | null; created_at: string }
+type Event = { id: number; kind: 'statut' | 'note' | 'ia'; status: Status | null; note: string | null; user_id: string | null; created_at: string }
 
 export function TicketDetail() {
   const { id } = useParams()
@@ -24,7 +24,7 @@ export function TicketDetail() {
   const load = useCallback(async () => {
     if (!id) return
     const [t, r, e] = await Promise.all([
-      supabase.from('tickets').select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at').eq('id', id).maybeSingle(),
+      supabase.from('tickets').select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary').eq('id', id).maybeSingle(),
       supabase.from('reports').select('id, description, photo_path, created_at, players(pseudo)').eq('ticket_id', id).order('created_at', { ascending: false }),
       supabase.from('ticket_events').select('id, kind, status, note, user_id, created_at').eq('ticket_id', id).order('created_at'),
     ])
@@ -75,6 +75,7 @@ export function TicketDetail() {
           <h2 style={{ margin: 0 }}>{cat?.icon} Trou {ticket.hole} · {cat?.label ?? ticket.category}</h2>
           {ticket.urgent && <span className="pill pill-crit">⚠️ Urgent</span>}
         </div>
+        {ticket.summary && <p className="ai-summary">🤖 {ticket.summary}</p>}
         <p className="muted small">
           Signalé par <strong>{ticket.report_count}</strong> joueur{ticket.report_count > 1 ? 's' : ''} ·
           premier le {fmtDate(ticket.first_reported_at)} · dernier le {fmtDate(ticket.last_reported_at)}
@@ -103,8 +104,8 @@ export function TicketDetail() {
         {events.length === 0 && <li className="muted small">Aucune action pour l'instant.</li>}
         {events.map((ev) => (
           <li key={ev.id}>
-            <span className="muted small">{fmtDate(ev.created_at)} · {ev.user_id ? emails[ev.user_id] ?? 'Membre' : 'Système'}</span>
-            <div>{ev.kind === 'statut' ? <>Statut → <strong>{STATUS_LABEL[ev.status!]}</strong></> : ev.note}</div>
+            <span className="muted small">{fmtDate(ev.created_at)} · {ev.kind === 'ia' ? 'Assistant IA' : ev.user_id ? emails[ev.user_id] ?? 'Membre' : 'Système'}</span>
+            <div className={ev.kind === 'ia' ? 'ai-event' : ''}>{ev.kind === 'ia' && '🤖 '}{ev.kind === 'statut' ? <>Statut → <strong>{STATUS_LABEL[ev.status!]}</strong></> : ev.note}</div>
           </li>
         ))}
       </ul>

@@ -73,6 +73,10 @@ async function sendReport(r: Report): Promise<number> {
     p_description: r.description, p_photo_path: photoPath, p_player_token: playerToken,
   })
   if (error) throw error
+  // Déduplication par IA en arrière-plan : le résultat remonte ensuite via syncStatuses().
+  void supabase.functions.invoke('ai-dedup', { body: { report_id: r.id } })
+    .then(() => setTimeout(() => void syncStatuses(), 500))
+    .catch(() => {})
   return (data as { report_count: number }[])[0]?.report_count ?? 1
 }
 

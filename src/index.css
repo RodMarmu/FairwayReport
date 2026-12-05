@@ -144,3 +144,7 @@ p { margin: 4px 0; }
 .rules { list-style: none; display: grid; gap: 6px; }
 .rules strong { color: var(--brand); display: inline-block; min-width: 34px; }
 .tabbar a { font-size: 10.5px; }
+
+/* ---------- IA ---------- */
+.ai-summary { color: #3b3a8f; background: #f1f0fb; border-radius: 8px; padding: 4px 8px; margin: 4px 0; display: inline-block; }
+.ai-event { color: #3b3a8f; }
