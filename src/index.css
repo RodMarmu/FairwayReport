@@ -607,3 +607,34 @@ textarea.full:focus { outline: 2px solid var(--brand); background: #fff; }
 .pro-final h2 { margin: 0; font-size: 22px; }
 .seg.four .seg-btn { font-size: 13px; padding: 10px 2px; gap: 4px; white-space: nowrap; }
 .seg.four .seg-count { padding: 1px 5px; }
+
+/* ---------- Offres : bandeaux, fonctions verrouillées ---------- */
+.plan-banner { font-size: 13.5px; background: var(--brand-light); border: 1px solid var(--brand); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.plan-banner.warn { background: #fff7e6; border-color: var(--warning); }
+.plan-banner.crit { background: #fdecea; border-color: var(--critical); }
+.plan-banner.admin { background: #12432c; color: #fff; border-color: #12432c; }
+.plan-banner.admin .link { color: #c8f25a; }
+.locked { opacity: .9; border: 1px dashed var(--grid); box-shadow: none; }
+.paused { margin: 8px 0 0; color: var(--text-2); }
+
+/* ---------- Super admin ---------- */
+.admin-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.admin-golf { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--field); color: inherit; text-decoration: none; width: 100%; border: 0; font: inherit; text-align: left; }
+.admin-golf .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: inherit; text-decoration: none; }
+.admin-golf.pickable { cursor: pointer; }
+.admin-golf.chosen { background: var(--brand-light); }
+.admin-actions { display: flex; gap: 10px; align-items: center; }
+.admin-actions.wrap { flex-wrap: wrap; margin-top: 12px; }
+.founder { color: #b8860b; }
+.opt-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.opt-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--grid); }
+.opt-list li:last-child { border-bottom: 0; }
+.opt-list .switch { flex: 1; align-items: flex-start; }
+.opt-list .switch .grow { display: flex; flex-direction: column; gap: 2px; }
+.forced { margin-left: 6px; font-size: 10.5px; padding: 2px 7px; vertical-align: middle; }
+.full-area { width: 100%; border: 0; background: var(--field); border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15px; resize: vertical; }
+.journal { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.btn.ghost { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+.danger-btn { background: var(--critical) !important; color: #fff !important; }
+.admin .sticky-actions { bottom: env(safe-area-inset-bottom); }
+.admin .sticky-actions .btn { max-width: none; }

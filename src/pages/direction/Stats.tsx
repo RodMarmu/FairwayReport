@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { categoriesOf, categoryOf } from '../../lib/categories'
 import { supabase } from '../../lib/supabase'
-import type { DirectionContext } from './DirectionLayout'
+import { Locked, type DirectionContext } from './DirectionLayout'
 
 type R = { created_at: string; category: string; hole: number; player_id: string | null; ticket_id: string }
 type T = { id: string; category: string; hole: number; status: string; first_reported_at: string; resolved_at: string | null; urgent: boolean }
@@ -54,6 +54,12 @@ function Months({ data }: { data: { key: string; label: string; value: number }[
 }
 
 export function Stats() {
+  const { has } = useOutletContext<DirectionContext>()
+  if (!has('stats')) return <div className="dir-page"><Locked title="Statistiques">Délai de résolution, problèmes les plus fréquents, trous à surveiller, joueurs actifs.</Locked></div>
+  return <StatsPage />
+}
+
+function StatsPage() {
   const { tenant } = useOutletContext<DirectionContext>()
   const [period, setPeriod] = useState(90)
   const [data, setData] = useState<{ reports: R[]; tickets: T[] }>()

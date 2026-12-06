@@ -12,6 +12,7 @@ import { CourseBoard } from './CourseBoard'
 import { HoursCard } from './HoursCard'
 import { ResolvedPush } from './ResolvedPush'
 import { CONDITIONS, isGood } from '../data/conditions'
+import { hasFeature } from '../lib/features'
 
 const COURSE = {
   ouvert: { cls: 'pill-open', label: '● Ouvert' },
@@ -51,6 +52,8 @@ export function PlayerHome() {
     .map((c) => ({ ...c, v: tenant!.course_conditions[c.id] }))
 
   if (tenant && !tenant.active) return <><NearbyGolfBanner /><InactiveGolf tenant={tenant} /></>
+  const canReport = hasFeature(tenant, 'signalements')
+  const game = hasFeature(tenant, 'classement')
 
   return (
     <>
@@ -59,7 +62,7 @@ export function PlayerHome() {
         <div className="card celebrate">
           <span className="ic">🎉</span>
           <div className="grow">
-            <strong>{thanks === 'deja' ? 'Déjà compté !' : `Merci ! +${POINTS.report} points`}</strong>
+            <strong>{thanks === 'deja' ? 'Déjà compté !' : game ? `Merci ! +${POINTS.report} points` : 'Merci !'}</strong>
             <div className="small">{thanks === 'hors-ligne'
               ? 'Ton signalement partira dès que tu retrouveras du réseau.'
               : thanks === 'deja' ? 'Tu avais déjà signalé ce problème : la direction l\'a bien noté.'
@@ -76,7 +79,7 @@ export function PlayerHome() {
           <span className="ic">✅</span>
           <div className="grow">
             <strong>Problème résolu au trou {r.hole}</strong>
-            <div className="small">{categoryOf(r.category)?.label} : la direction l'a traité grâce à ton signalement. +{POINTS.resolved} points !</div>
+            <div className="small">{categoryOf(r.category)?.label} : la direction l'a traité grâce à ton signalement.{game && ` +${POINTS.resolved} points !`}</div>
             {r.afterPhoto && <img className="resolved-photo" src={afterPhotoUrl(r.afterPhoto)} alt="Après intervention" loading="lazy" />}
           </div>
           <button className="link small" onClick={() => markResolvedSeen([r.id])}>OK</button>
@@ -104,7 +107,8 @@ export function PlayerHome() {
           <span className={`pill ${course.cls}`}>{course.label}</span>
           {tenant?.course_message && <p className="small">{tenant.course_message}</p>}
         </div>
-        <Link to="/signaler" className="btn pulse">Signaler une anomalie</Link>
+        {canReport ? <Link to="/signaler" className="btn pulse">Signaler une anomalie</Link>
+          : <p className="small paused">Les signalements sont momentanément fermés sur ce golf. Tu peux toujours consulter l'état du parcours.</p>}
         {conditions.length > 0 && (
           <div className="conditions">
             {conditions.map((c) => (
@@ -123,7 +127,7 @@ export function PlayerHome() {
         </div>
       ))}
 
-      <Link to="/jeu" className="card row plain game-teaser">
+      {game && <Link to="/jeu" className="card row plain game-teaser">
         <span className="ic">{level.icon}</span>
         <div className="grow">
           <strong>{profile?.points ?? 0} points · {level.name}</strong>
@@ -132,7 +136,7 @@ export function PlayerHome() {
           </div>
         </div>
         <span className="muted">›</span>
-      </Link>
+      </Link>}
 
       {tenant && <CourseBoard key={tenant.slug} slug={tenant.slug} />}
 

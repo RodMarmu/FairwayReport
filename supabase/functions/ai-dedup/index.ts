@@ -37,7 +37,7 @@ type Candidate = {
 }
 type Context = {
   report: { id: string; hole: number; category: string; description: string; photo_path: string | null
-    ticket_id: string; checked: boolean; age_minutes: number; golf: string } | null
+    ticket_id: string; checked: boolean; age_minutes: number; golf: string; ai_enabled?: boolean } | null
   candidates: Candidate[]
 }
 type Decision = { best_match: string; same_probability: number; reason: string; summary: string; urgent: boolean }
@@ -98,6 +98,8 @@ Deno.serve(async (req) => {
     await db.rpc('ai_skip', { p_report: reportId, p_reason: why })
     return json({ status: 'ignore', reason: why })
   }
+  // Option IA coupée pour ce golf (offre Essentiel ou réglage du super admin).
+  if (report.ai_enabled === false) return skip('Option IA non activée pour ce golf')
   if (report.category === 'danger') return skip('Danger immédiat : toujours un ticket séparé')
   // Tickets comparables : ceux qui contiennent d'autres signalements que celui-ci.
   const options = candidates.filter((c) => c.other_reports > 0)

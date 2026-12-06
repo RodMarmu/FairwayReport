@@ -25,7 +25,7 @@ type Save = 'idle' | 'saving' | 'saved' | 'error'
 
 export function TicketDetail() {
   const { id } = useParams()
-  const { tenant, userId } = useOutletContext<DirectionContext>()
+  const { tenant, userId, has } = useOutletContext<DirectionContext>()
   const { members } = useTeam(tenant.id)
   const [uploading, setUploading] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
@@ -165,7 +165,9 @@ export function TicketDetail() {
           <h2>👷 Intervention</h2>
           <span className="muted small">{ticket.assigned_to ? (ticket.assigned_to === userId ? 'Confié à vous' : `Confié à ${shortName(members.find((m) => m.user_id === ticket.assigned_to)?.email) || 'l\'équipe'}`) : 'Personne'}</span>
         </div>
-        {members.length > 1 ? (
+        {!has('equipe') ? (
+          <p className="hint">🔒 Confier les tickets à l'équipe terrain fait partie de l'offre Club.</p>
+        ) : members.length > 1 ? (
           <div className="quick assign">
             <button type="button" className={!ticket.assigned_to ? 'on' : ''} onClick={() => void assign(null)}>Personne</button>
             {members.map((m) => (

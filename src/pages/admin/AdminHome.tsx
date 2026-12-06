@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { daysLeft, euros, fmtDay, FOUNDER_SEATS, PLANS, STATUS } from '../../lib/features'
+import { ACTION, fetchGolfs, fetchJournal, fetchOverview, trialAlert, validateGolf, type AdminGolf, type JournalRow, type Overview } from './adminApi'
+
+type Filter = 'tous' | 'en_attente' | 'essai' | 'fin_essai' | 'actif' | 'suspendu' | 'fondateurs'
+const FILTERS: { id: Filter; label: string; test: (g: AdminGolf) => boolean }[] = [
+  { id: 'tous', label: 'Tous', test: () => true },
+  { id: 'en_attente', label: 'À valider', test: (g) => g.status === 'en_attente' },
+  { id: 'essai', label: 'Essai', test: (g) => g.status === 'essai' },
+  { id: 'fin_essai', label: 'Fin d\'essai', test: (g) => trialAlert(g) !== null },
+  { id: 'actif', label: 'Actifs', test: (g) => g.status === 'actif' },
+  { id: 'suspendu', label: 'Suspendus', test: (g) => g.status === 'suspendu' || g.status === 'resilie' || !g.status },
+  { id: 'fondateurs', label: 'Fondateurs', test: (g) => g.founder },
+]
+
+const ago = (iso: string | null) => {
+  if (!iso) return 'aucun signalement'
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)
+  return d === 0 ? 'signalé aujourd\'hui' : `dernier signalement il y a ${d} j`
+}
+
+export function StatusPill({ g }: { g: AdminGolf }) {
+  if (!g.status) return <span className="pill pill-muted">Sans offre</span>
+  const t = trialAlert(g)
+  if (t === 'termine') return <span className="pill pill-crit">Essai terminé</span>
+  return <span className={`pill ${STATUS[g.status].cls}`}>{STATUS[g.status].label}</span>
+}
+
+export function AdminHome() {
+  const [golfs, setGolfs] = useState<AdminGolf[]>()
+  const [ov, setOv] = useState<Overview>()
+  const [journal, setJournal] = useState<JournalRow[]>([])
+  const [filter, setFilter] = useState<Filter>('tous')
+  const [q, setQ] = useState('')
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState<string>()
+
+  const load = useCallback(async () => {
+    try {
+      const [g, o, j] = await Promise.all([fetchGolfs(), fetchOverview(), fetchJournal()])
+      setGolfs(g); setOv(o); setJournal(j); setError(undefined)
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  const pending = (golfs ?? []).filter((g) => g.status === 'en_attente')
+  const list = useMemo(() => {
+    const f = FILTERS.find((x) => x.id === filter)!
+    const words = q.trim().toLowerCase()
+    return (golfs ?? []).filter(f.test).filter((g) => !words
+      || `${g.name} ${g.city} ${g.slug} ${g.directors.join(' ')}`.toLowerCase().includes(words))
+  }, [golfs, filter, q])
+
+  const approve = async (g: AdminGolf) => {
+    setBusy(g.id)
+    try { await validateGolf(g.id, true); await load() } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    setBusy(undefined)
+  }
+
+  if (error && !golfs) return <p className="error">{error}</p>
+  if (!golfs || !ov) return <p className="muted">Chargement…</p>
+
+  return (
+    <div className="dir-page">
+      <section className="panel">
+        <div className="panel-head"><h2>🛡️ Super admin</h2><span className="muted small">Toute la plateforme</span></div>
+        <div className="tiles-kpi">
+          <div className="kpi-tile"><span>Revenu mensuel</span><strong>{euros(ov.mrr)}</strong><em>HT, {ov.actif} golf{ov.actif > 1 ? 's' : ''} actif{ov.actif > 1 ? 's' : ''}{ov.mrr_essais ? ` · ${euros(ov.mrr_essais)} en essai` : ''}</em></div>
+          <div className="kpi-tile"><span>Golfs</span><strong>{ov.golfs}</strong><em>{ov.essai} en essai · {ov.suspendu} suspendu{ov.suspendu > 1 ? 's' : ''}</em></div>
+          <div className="kpi-tile"><span>À valider</span><strong>{ov.en_attente}</strong><em>{ov.essai_fin_14j} essai{ov.essai_fin_14j > 1 ? 's' : ''} finissent sous 14 j{ov.essai_termine ? ` · ${ov.essai_termine} terminé${ov.essai_termine > 1 ? 's' : ''}` : ''}</em></div>
+          <div className="kpi-tile"><span>Fondateurs</span><strong>{ov.fondateurs} / {FOUNDER_SEATS}</strong><em>{Math.max(0, FOUNDER_SEATS - ov.fondateurs)} place{FOUNDER_SEATS - ov.fondateurs > 1 ? 's' : ''} restante{FOUNDER_SEATS - ov.fondateurs > 1 ? 's' : ''}</em></div>
+          <div className="kpi-tile"><span>Signalements</span><strong>{ov.signalements_30j}</strong><em>30 jours · {ov.signalements_7j} cette semaine</em></div>
+          <div className="kpi-tile"><span>Joueurs actifs</span><strong>{ov.joueurs_30j}</strong><em>30 jours · {ov.resolus_30j} problèmes résolus</em></div>
+          <div className="kpi-tile"><span>Golfs utilisés</span><strong>{ov.golfs_actifs_30j}</strong><em>{ov.sans_activite_14j} sans signalement depuis 14 j</em></div>
+        </div>
+      </section>
+
+      {pending.length > 0 && (
+        <section className="panel">
+          <div className="panel-head"><h2>Inscriptions à valider · {pending.length}</h2></div>
+          <ul className="admin-list">
+            {pending.map((g) => (
+              <li key={g.id} className="admin-golf">
+                <Link to={`/admin/golf/${g.id}`} className="grow">
+                  <strong>{g.name}</strong>
+                  <span className="muted small">{g.city || 'ville inconnue'} · {g.holes} trous · {g.from_directory ? 'annuaire' : 'golf créé à la main'}</span>
+                  <span className="small">Par {g.claimed_by_email ?? g.directors.join(', ')} · le {fmtDay(g.claimed_at)}</span>
+                </Link>
+                <div className="admin-actions">
+                  <button className="btn small" disabled={busy === g.id} onClick={() => void approve(g)}>Valider</button>
+                  <Link className="link small" to={`/admin/golf/${g.id}`}>Détails</Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">Valider démarre l'essai gratuit de 60 jours. Vérifiez que l'adresse e-mail correspond bien au golf (domaine du club, appel au secrétariat).</p>
+        </section>
+      )}
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Golfs</h2>
+          <Link to="/admin/nouveau" className="btn small">＋ Inscrire un golf</Link>
+        </div>
+        <input className="full" type="search" placeholder="Nom, ville, e-mail de la direction…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un golf" />
+        <div className="quick">
+          {FILTERS.map((f) => {
+            const n = golfs.filter(f.test).length
+            return <button key={f.id} type="button" className={filter === f.id ? 'on' : ''} onClick={() => setFilter(f.id)}>{f.label} · {n}</button>
+          })}
+        </div>
+        {error && <p className="error">{error}</p>}
+        {list.length === 0 ? <p className="muted small">Aucun golf.</p> : (
+          <ul className="admin-list">
+            {list.map((g) => {
+              const left = daysLeft(g.trial_ends_at)
+              return (
+                <li key={g.id}>
+                  <Link to={`/admin/golf/${g.id}`} className="admin-golf">
+                    <span className="grow">
+                      <strong>{g.name}{g.founder && <span className="founder" title="Golf fondateur"> ★</span>}</strong>
+                      <span className="muted small">{g.city ? `${g.city} · ` : ''}{g.directors[0] ?? 'pas encore de direction'}{g.directors.length > 1 ? ` +${g.directors.length - 1}` : ''}</span>
+                      <span className="small">
+                        {g.plan ? PLANS[g.plan].label : '—'}
+                        {g.status === 'essai' && left !== null && (left > 0 ? ` · essai : ${left} j restant${left > 1 ? 's' : ''}` : ' · essai terminé')}
+                        {` · ${g.reports_30d} signalement${g.reports_30d > 1 ? 's' : ''} / 30 j · ${ago(g.last_report_at)}`}
+                      </span>
+                    </span>
+                    <StatusPill g={g} />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      {ov.recommandes.length > 0 && (
+        <section className="panel">
+          <div className="panel-head"><h2>Golfs les plus demandés</h2><span className="muted small">pas encore inscrits</span></div>
+          <p className="hint">Recommandés par leurs joueurs depuis l'appli : de bons prospects à démarcher.</p>
+          <ul className="admin-list">
+            {ov.recommandes.map((r) => (
+              <li key={r.slug} className="admin-golf">
+                <span className="grow"><strong>{r.name}</strong><span className="muted small">{r.city}</span></span>
+                <span className="pill pill-info">👍 {r.n}</span>
+                <Link className="link small" to={`/admin/nouveau?golf=${r.slug}`}>Inscrire</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {journal.length > 0 && (
+        <details className="panel fold">
+          <summary><div className="grow"><h2>Journal</h2><span className="muted small">Dernières actions du super admin</span></div></summary>
+          <ul className="journal">
+            {journal.slice(0, 30).map((j, i) => (
+              <li key={i} className="small">
+                <span className="muted">{new Date(j.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>{' '}
+                {ACTION[j.action] ?? j.action} · <strong>{j.golf ?? (j.detail.golf as string | undefined) ?? '—'}</strong>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { fmtDate, KIND, usePosts, type Post, type PostKind } from '../../lib/posts'
 import { supabase } from '../../lib/supabase'
-import type { DirectionContext } from './DirectionLayout'
+import { Locked, type DirectionContext } from './DirectionLayout'
 import { BroadcastPanel } from './BroadcastPanel'
 
 type Draft = {
@@ -35,7 +35,7 @@ const toDraft = (p: Post): Draft => ({
   ends_at: toLocalInput(p.ends_at), hole: p.hole ? String(p.hole) : '', published: p.published,
 })
 
-function PostForm({ initial, holes, onDone, tenantId }: { initial: Draft; holes: number; tenantId: string; onDone: () => void }) {
+function PostForm({ initial, holes, onDone, tenantId, kinds }: { initial: Draft; holes: number; tenantId: string; onDone: () => void; kinds: PostKind[] }) {
   const [d, setD] = useState(initial)
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
@@ -65,7 +65,7 @@ function PostForm({ initial, holes, onDone, tenantId }: { initial: Draft; holes:
       <section className="panel">
         <h2>{d.id ? 'Modifier la publication' : 'Nouvelle publication'}</h2>
         <div className="kind-tiles" role="radiogroup" aria-label="Type">
-          {(Object.keys(KIND) as PostKind[]).map((k) => (
+          {kinds.map((k) => (
             <button type="button" key={k} role="radio" aria-checked={d.kind === k}
               className={`kind-tile ${d.kind === k ? 'on' : ''}`} onClick={() => set('kind', k)}>
               <span className="kt-ic">{KIND[k].icon}</span>
@@ -121,7 +121,10 @@ function PostForm({ initial, holes, onDone, tenantId }: { initial: Draft; holes:
 type Filter = 'tout' | PostKind
 
 export function ClubAdmin() {
-  const { tenant, role } = useOutletContext<DirectionContext>()
+  const { tenant, role, has } = useOutletContext<DirectionContext>()
+  const club = has('vie_club')
+  // Sans l'option « Vie du club », seules les fermetures restent publiables (offre Essentiel).
+  const allowed: PostKind[] = club ? (Object.keys(KIND) as PostKind[]) : ['fermeture']
   const { posts, error, reload } = usePosts(tenant.id)
   const [editing, setEditing] = useState<Draft | null>(null)
   const [filter, setFilter] = useState<Filter>('tout')
@@ -145,7 +148,7 @@ export function ClubAdmin() {
   }
 
   if (editing) {
-    return <PostForm initial={editing} holes={tenant.holes} tenantId={tenant.id} onDone={() => { setEditing(null); void reload() }} />
+    return <PostForm kinds={allowed} initial={editing.id ? editing : { ...editing, kind: allowed.includes(editing.kind) ? editing.kind : allowed[0] }} holes={tenant.holes} tenantId={tenant.id} onDone={() => { setEditing(null); void reload() }} />
   }
 
   const now = Date.now()
@@ -168,7 +171,9 @@ export function ClubAdmin() {
         </div>
         {canEdit && <button className="btn" onClick={() => setEditing(EMPTY)}>＋ Publier</button>}
       </section>
-      {canEdit && <BroadcastPanel tenantId={tenant.id} />}
+      {canEdit && (has('messages') ? <BroadcastPanel tenantId={tenant.id} />
+        : <Locked title="Prévenir tous les joueurs">Envoyez une notification à tous les joueurs du golf (alerte orage, compétition…).</Locked>)}
+      {!club && <Locked title="Actus, compétitions, club house">Seules les fermetures sont publiables avec votre offre.</Locked>}
       {(error || err) && <p className="error">{error ?? err}</p>}
 
       {kinds.length > 1 && (

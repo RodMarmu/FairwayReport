@@ -16,10 +16,21 @@ import { QrEntry } from './pages/QrEntry'
 import { Signup } from './pages/Signup'
 import { Pro } from './pages/Pro'
 import { QrPosters } from './pages/direction/QrPosters'
+import { AdminLayout } from './pages/admin/AdminLayout'
+import { AdminHome } from './pages/admin/AdminHome'
+import { AdminGolf } from './pages/admin/AdminGolf'
+import { AdminNewGolf } from './pages/admin/AdminNewGolf'
+import { hasFeature, type Feature } from './lib/features'
 
 // Les pages joueur ont besoin d'un golf : sinon, on commence par le choisir.
 function NeedGolf({ children }: { children: React.ReactElement }) {
   return useTenant() ? children : <Navigate to="/golf" replace />
+}
+// Page liée à une option de l'offre du golf : retour à l'accueil si elle n'est pas active.
+function NeedFeature({ f, children }: { f: Feature; children: React.ReactElement }) {
+  const tenant = useTenant()
+  if (!tenant) return <Navigate to="/golf" replace />
+  return hasFeature(tenant, f) ? children : <Navigate to="/" replace />
 }
 
 // Un lien de connexion refusé revient sur l'accueil avec l'erreur dans l'URL : on l'affiche dans l'espace Direction.
@@ -28,7 +39,8 @@ if (location.pathname === '/' && /[#&]error=/.test(location.hash)) history.repla
 export default function App() {
   const tenant = useTenant()
   const { pathname } = useLocation()
-  const pro = pathname === '/pro' || pathname === '/inscription'
+  const admin = pathname.startsWith('/admin')
+  const pro = pathname === '/pro' || pathname === '/inscription' || admin
   return (
     <div className="app">
       <header className="topbar">
@@ -44,9 +56,9 @@ export default function App() {
           <Route path="/pro" element={<Pro />} />
           <Route path="/inscription" element={<Signup />} />
           <Route path="/t/:slug/:hole?" element={<QrEntry />} />
-          <Route path="/signaler" element={<NeedGolf><ReportForm /></NeedGolf>} />
+          <Route path="/signaler" element={<NeedFeature f="signalements"><ReportForm /></NeedFeature>} />
           <Route path="/club" element={<NeedGolf><ClubNews /></NeedGolf>} />
-          <Route path="/jeu" element={<NeedGolf><Game /></NeedGolf>} />
+          <Route path="/jeu" element={<NeedFeature f="classement"><Game /></NeedFeature>} />
           <Route path="/direction" element={<DirectionLayout />}>
             <Route index element={<Tickets />} />
             <Route path="tickets/:id" element={<TicketDetail />} />
@@ -55,6 +67,11 @@ export default function App() {
             <Route path="stats" element={<Stats />} />
             <Route path="qr" element={<QrPosters />} />
           </Route>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminHome />} />
+            <Route path="golf/:id" element={<AdminGolf />} />
+            <Route path="nouveau" element={<AdminNewGolf />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
@@ -62,7 +79,7 @@ export default function App() {
         <NavLink to="/" end><span className="ic">🏠</span>Accueil</NavLink>
         <NavLink to="/signaler"><span className="ic">📸</span>Signaler</NavLink>
         <NavLink to="/club"><span className="ic">📣</span>Club</NavLink>
-        <NavLink to="/jeu"><span className="ic">🏅</span>Classement</NavLink>
+        {hasFeature(tenant, 'classement') && <NavLink to="/jeu"><span className="ic">🏅</span>Classement</NavLink>}
         <NavLink to="/direction"><span className="ic">📊</span>Direction</NavLink>
       </nav>}
     </div>

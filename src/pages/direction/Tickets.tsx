@@ -63,7 +63,7 @@ export function StatusStepper({ value, onChange }: { value: Status; onChange: (s
 type Filter = 'moi' | 'ouverts' | 'urgents' | 'resolus'
 
 export function Tickets() {
-  const { tenant, role, userId } = useOutletContext<DirectionContext>()
+  const { tenant, role, userId, has } = useOutletContext<DirectionContext>()
   const { members } = useTeam(tenant.id)
   const [tickets, setTickets] = useState<Ticket[] | null>(null)
   const [error, setError] = useState<string>()
@@ -113,7 +113,7 @@ export function Tickets() {
 
   return (
     <div className="dir-page">
-      <AlertsCard tenantId={tenant.id} />
+      {has('alerte_danger') && <AlertsCard tenantId={tenant.id} />}
       {error && <p className="error">{error}</p>}
 
       <div className={`seg ${showMine ? 'four' : ''}`} role="tablist" aria-label="Filtre">

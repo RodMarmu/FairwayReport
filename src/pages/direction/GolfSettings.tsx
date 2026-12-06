@@ -26,7 +26,7 @@ type Save = 'idle' | 'saving' | 'saved' | 'error'
 
 // Écran « Golf » de la direction : tout s'enregistre tout seul, sans bouton.
 export function GolfSettings() {
-  const { tenant, updateTenant, userId } = useOutletContext<DirectionContext>()
+  const { tenant, updateTenant, userId, has } = useOutletContext<DirectionContext>()
   const [status, setStatus] = useState(tenant.course_status)
   const [message, setMessage] = useState(tenant.course_message)
   const [cond, setCond] = useState<Conditions>(tenant.course_conditions ?? {})
@@ -174,7 +174,7 @@ export function GolfSettings() {
           <h2>👷 Équipe</h2>
           <span className="muted small">Confiez les tickets au terrain</span>
         </div>
-        <TeamEditor tenantId={tenant.id} userId={userId} />
+        <TeamEditor tenantId={tenant.id} userId={userId} staff={has('equipe')} />
       </section>
 
       <Link to="/direction/qr" className="panel link-panel">

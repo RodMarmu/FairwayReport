@@ -6,11 +6,12 @@ type Invite = { email: string; role: 'direction' | 'staff'; created_at: string }
 const ROLE = { staff: 'Terrain', direction: 'Direction' } as const
 
 // Équipe du golf : inviter un jardinier ou un collègue par e-mail, retirer un membre.
-export function TeamEditor({ tenantId, userId }: { tenantId: string; userId: string }) {
+// staff = false : l'offre du golf ne comprend pas l'équipe terrain (seule la direction peut être invitée).
+export function TeamEditor({ tenantId, userId, staff = true }: { tenantId: string; userId: string; staff?: boolean }) {
   const { members, reload } = useTeam(tenantId)
   const [invites, setInvites] = useState<Invite[]>([])
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<'staff' | 'direction'>('staff')
+  const [role, setRole] = useState<'staff' | 'direction'>(staff ? 'staff' : 'direction')
   const [error, setError] = useState<string>()
   const [confirm, setConfirm] = useState<string>()
   const [copied, setCopied] = useState(false)
@@ -74,13 +75,14 @@ export function TeamEditor({ tenantId, userId }: { tenantId: string; userId: str
       <form className="invite-row" onSubmit={invite}>
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail du jardinier ou du collègue" aria-label="E-mail à inviter" />
         <div className="seg small-seg">
-          {(['staff', 'direction'] as const).map((r) => (
+          {(staff ? ['staff', 'direction'] as const : ['direction'] as const).map((r) => (
             <button key={r} type="button" className={`seg-btn ${role === r ? 'on' : ''}`} onClick={() => setRole(r)}>{ROLE[r]}</button>
           ))}
         </div>
         <button className="btn small" disabled={!email.trim()}>Inviter</button>
       </form>
       {error && <p className="error">{error}</p>}
+      {!staff && <p className="hint">🔒 Inviter les jardiniers et l'accueil (rôle « Terrain ») fait partie de l'offre Club.</p>}
       <p className="hint" style={{ marginTop: 8 }}>
         La personne se connecte avec cette adresse sur <button type="button" className="link small" onClick={() => void copy()}>{copied ? '✓ lien copié' : link.replace(/^https?:\/\//, '')}</button> et rejoint automatiquement l'équipe.
         « Terrain » voit et traite les tickets ; « Direction » gère aussi le golf.
