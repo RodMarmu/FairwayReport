@@ -1,134 +1,184 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { getPosition } from '../../lib/geo'
-import { CONDITIONS, type Conditions } from '../../data/conditions'
+import { CONDITIONS, isGood, type Conditions } from '../../data/conditions'
 import { tenantColumns, type CourseStatus, type Tenant } from '../../lib/useTenant'
 import type { DirectionContext } from './DirectionLayout'
 
-const STATUS: Record<CourseStatus, string> = { ouvert: '🟢 Ouvert', partiel: '🟠 Partiellement ouvert', ferme: '🔴 Fermé' }
+const STATUS: { id: CourseStatus; label: string; icon: string }[] = [
+  { id: 'ouvert', label: 'Ouvert', icon: '🟢' },
+  { id: 'partiel', label: 'Partiel', icon: '🟠' },
+  { id: 'ferme', label: 'Fermé', icon: '🔴' },
+]
+const QUICK_MESSAGES = [
+  'Greens carottés', 'Parcours détrempé', 'Départs retardés (gel)', 'Compétition ce matin', 'Trous 10 à 18 fermés',
+]
+const HOLES = [9, 18, 27, 36]
 
+type Save = 'idle' | 'saving' | 'saved' | 'error'
+
+// Écran « Golf » de la direction : tout s'enregistre tout seul, sans bouton.
 export function GolfSettings() {
   const { tenant, updateTenant } = useOutletContext<DirectionContext>()
-  const [d, setD] = useState({
-    name: tenant.name, holes: tenant.holes, course_status: tenant.course_status, course_message: tenant.course_message,
-    city: tenant.city ?? '', lat: tenant.lat?.toString() ?? '', lng: tenant.lng?.toString() ?? '',
-  })
+  const [status, setStatus] = useState(tenant.course_status)
+  const [message, setMessage] = useState(tenant.course_message)
   const [cond, setCond] = useState<Conditions>(tenant.course_conditions ?? {})
-  const setOne = (id: string, v: boolean | undefined) => {
-    const next = { ...cond }
-    if (v === undefined) delete next[id]
-    else next[id] = v
-    setCond(next)
-  }
-  const groups = [...new Set(CONDITIONS.map((c) => c.group))]
+  const [info, setInfo] = useState({ name: tenant.name, city: tenant.city ?? '', holes: tenant.holes })
+  const [pos, setPos] = useState({ lat: tenant.lat, lng: tenant.lng })
+  const [save, setSave] = useState<Save>('idle')
+  const [error, setError] = useState<string>()
   const [locating, setLocating] = useState(false)
-  const [geoMsg, setGeoMsg] = useState<string>()
+  const timers = useRef<Record<string, number>>({})
+  const pending = useRef<Partial<Tenant>>({})
 
-  const takeMyPosition = async () => {
+  // Regroupe les modifications rapprochées (plusieurs tuiles touchées d'affilée) en un seul enregistrement.
+  const patch = (fields: Partial<Tenant>, delay = 400) => {
+    pending.current = { ...pending.current, ...fields }
+    setSave('saving')
+    window.clearTimeout(timers.current.save)
+    timers.current.save = window.setTimeout(async () => {
+      const body = pending.current
+      pending.current = {}
+      const { data, error } = await supabase.from('tenants').update(body).eq('id', tenant.id).select(tenantColumns()).single()
+      if (error) { setSave('error'); setError(error.message); return }
+      setError(undefined)
+      updateTenant(data as unknown as Tenant)
+      setSave('saved')
+      window.clearTimeout(timers.current.fade)
+      timers.current.fade = window.setTimeout(() => setSave('idle'), 1800)
+    }, delay)
+  }
+  useEffect(() => {
+    const t = timers.current
+    return () => Object.values(t).forEach((x) => window.clearTimeout(x))
+  }, [])
+
+  const cycle = (id: string) => {
+    const v = cond[id]
+    const next = { ...cond }
+    if (v === undefined) next[id] = true
+    else if (v === true) next[id] = false
+    else delete next[id]
+    setCond(next)
+    navigator.vibrate?.(10)
+    patch({ course_conditions: next })
+  }
+
+  const locate = async () => {
     setLocating(true)
-    setGeoMsg(undefined)
     try {
       const p = await getPosition({ maximumAge: 0 })
-      setD({ ...d, lat: p.lat.toFixed(5), lng: p.lng.toFixed(5) })
-      setGeoMsg('Position relevée. Pensez à enregistrer.')
+      const next = { lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5) }
+      setPos(next)
+      patch(next, 0)
     } catch (e) {
-      setGeoMsg(e instanceof Error && e.message === 'refus' ? 'Position refusée par le téléphone.' : 'Position introuvable.')
+      setError(e instanceof Error && e.message === 'refus' ? 'Position refusée par le téléphone.' : 'Position introuvable.')
     } finally {
       setLocating(false)
     }
   }
-  const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
-  const [msg, setMsg] = useState<{ ok: boolean; text: string }>()
-  const [saving, setSaving] = useState(false)
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    setMsg(undefined)
-    const { data, error } = await supabase.from('tenants')
-      .update({
-        name: d.name.trim(), holes: d.holes, course_status: d.course_status, course_message: d.course_message.trim(),
-        city: d.city.trim(), lat: num(d.lat), lng: num(d.lng), course_conditions: cond,
-      })
-      .eq('id', tenant.id).select(tenantColumns()).single()
-    setSaving(false)
-    if (error) setMsg({ ok: false, text: error.message })
-    else { updateTenant(data as unknown as Tenant); setMsg({ ok: true, text: 'Enregistré. Les joueurs voient la mise à jour.' }) }
-  }
+  const groups = [...new Set(CONDITIONS.map((c) => c.group))]
+  const shown = Object.keys(cond).length
 
   return (
-    <form className="form" onSubmit={save}>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>État du parcours aujourd'hui</h2>
-        <div className="chips">
-          {(Object.keys(STATUS) as CourseStatus[]).map((s) => (
-            <button type="button" key={s} className={`chip ${d.course_status === s ? 'on' : ''}`} onClick={() => setD({ ...d, course_status: s })}>
-              {STATUS[s]}
+    <div className="golf-admin">
+      <div className={`save-pill ${save}`} aria-live="polite">
+        {save === 'saving' && 'Enregistrement…'}
+        {save === 'saved' && '✓ Enregistré'}
+        {save === 'error' && '⚠️ Non enregistré'}
+      </div>
+      {error && <p className="error">{error}</p>}
+
+      <section className="panel">
+        <h2>Aujourd'hui</h2>
+        <div className="seg" role="radiogroup" aria-label="État du parcours">
+          {STATUS.map((s) => (
+            <button key={s.id} type="button" role="radio" aria-checked={status === s.id}
+              className={`seg-btn ${s.id} ${status === s.id ? 'on' : ''}`}
+              onClick={() => { setStatus(s.id); patch({ course_status: s.id }, 0) }}>
+              <span>{s.icon}</span>{s.label}
             </button>
           ))}
         </div>
-        <label htmlFor="g-msg">Message affiché aux joueurs</label>
-        <input id="g-msg" maxLength={280} value={d.course_message} onChange={(e) => setD({ ...d, course_message: e.target.value })}
-          placeholder="Ex. : Greens carottés, voiturettes interdites" />
-      </div>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Conditions du jour</h2>
-        <p className="muted small">Laissez sur « – » ce qui ne s'applique pas : rien n'est affiché aux joueurs.</p>
+        <div className="field">
+          <input value={message} maxLength={280} placeholder="Message aux joueurs (facultatif)" aria-label="Message aux joueurs"
+            onChange={(e) => { setMessage(e.target.value); patch({ course_message: e.target.value.trim() }, 900) }} />
+          {message && <button type="button" className="clear" aria-label="Effacer le message"
+            onClick={() => { setMessage(''); patch({ course_message: '' }, 0) }}>✕</button>}
+        </div>
+        <div className="quick">
+          {QUICK_MESSAGES.map((m) => (
+            <button key={m} type="button" className={message === m ? 'on' : ''}
+              onClick={() => { setMessage(m); patch({ course_message: m }, 0) }}>{m}</button>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Conditions</h2>
+          <span className="muted small">{shown ? `${shown} affichée${shown > 1 ? 's' : ''} aux joueurs` : 'Rien d\'affiché'}</span>
+        </div>
+        <p className="hint">Touchez une tuile : <b>Oui</b> → <b>Non</b> → masquée.</p>
         {groups.map((g) => (
-          <div key={g} className="cond-group">
-            <h3>{g}</h3>
-            {CONDITIONS.filter((c) => c.group === g).map((c) => (
-              <div key={c.id} className="cond-row">
-                <span className="grow">{c.icon} {c.label}</span>
-                <div className="yesno" role="group" aria-label={c.label}>
-                  <button type="button" className={cond[c.id] === true ? 'on yes' : ''} onClick={() => setOne(c.id, true)}>Oui</button>
-                  <button type="button" className={cond[c.id] === false ? 'on no' : ''} onClick={() => setOne(c.id, false)}>Non</button>
-                  <button type="button" className={cond[c.id] === undefined ? 'on' : ''} onClick={() => setOne(c.id, undefined)} aria-label="Non précisé">–</button>
-                </div>
-              </div>
-            ))}
+          <div key={g}>
+            <h3 className="tile-group">{g}</h3>
+            <div className="tiles">
+              {CONDITIONS.filter((c) => c.group === g).map((c) => {
+                const v = cond[c.id]
+                const tone = v === undefined ? 'unset' : isGood(c.id, v) ? 'good' : 'bad'
+                return (
+                  <button key={c.id} type="button" className={`tile ${tone}`} onClick={() => cycle(c.id)}
+                    title={c.label} aria-label={`${c.label} : ${v === undefined ? 'non affiché' : v ? 'oui' : 'non'}`}>
+                    <span className="tile-ic">{c.icon}</span>
+                    <span className="tile-label">{c.short}</span>
+                    <span className="tile-state">{v === undefined ? '—' : v ? 'Oui' : 'Non'}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         ))}
-      </div>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Golf</h2>
-        <label htmlFor="g-name">Nom</label>
-        <input id="g-name" required maxLength={120} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
-        <label htmlFor="g-holes">Nombre de trous</label>
-        <select id="g-holes" value={d.holes} onChange={(e) => setD({ ...d, holes: Number(e.target.value) })}>
-          {[6, 9, 12, 18, 27, 36, 45, 54].map((n) => <option key={n} value={n}>{n} trous</option>)}
-        </select>
-        <p className="muted small">Identifiant du golf : <code>{tenant.slug}</code></p>
-      </div>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Localisation</h2>
-        <p className="muted small">Sert à proposer automatiquement votre golf aux joueurs qui se trouvent sur place.</p>
-        <label htmlFor="g-city">Ville</label>
-        <input id="g-city" className="full" maxLength={80} value={d.city} onChange={(e) => setD({ ...d, city: e.target.value })} />
-        <div className="two-cols">
-          <div>
-            <label htmlFor="g-lat">Latitude</label>
-            <input id="g-lat" className="full" inputMode="decimal" value={d.lat} onChange={(e) => setD({ ...d, lat: e.target.value })} placeholder="43.60000" />
+      </section>
+
+      <details className="panel fold">
+        <summary>
+          <div className="grow">
+            <h2>Fiche du golf</h2>
+            <span className="muted small">{info.name} · {info.holes} trous{info.city ? ` · ${info.city}` : ''}</span>
           </div>
-          <div>
-            <label htmlFor="g-lng">Longitude</label>
-            <input id="g-lng" className="full" inputMode="decimal" value={d.lng} onChange={(e) => setD({ ...d, lng: e.target.value })} placeholder="1.44000" />
-          </div>
+        </summary>
+        <label className="lbl" htmlFor="g-name">Nom</label>
+        <input id="g-name" className="full" maxLength={120} value={info.name}
+          onChange={(e) => setInfo({ ...info, name: e.target.value })}
+          onBlur={() => { if (info.name.trim() && info.name.trim() !== tenant.name) patch({ name: info.name.trim() }, 0) }} />
+        <label className="lbl" htmlFor="g-city">Ville</label>
+        <input id="g-city" className="full" maxLength={80} value={info.city}
+          onChange={(e) => setInfo({ ...info, city: e.target.value })}
+          onBlur={() => { if (info.city.trim() !== (tenant.city ?? '')) patch({ city: info.city.trim() }, 0) }} />
+        <span className="lbl">Nombre de trous</span>
+        <div className="seg small-seg">
+          {HOLES.map((n) => (
+            <button key={n} type="button" className={`seg-btn ${info.holes === n ? 'on' : ''}`}
+              onClick={() => { setInfo({ ...info, holes: n }); patch({ holes: n }, 0) }}>{n}</button>
+          ))}
         </div>
-        <div className="row-gap" style={{ marginTop: 10 }}>
-          <button type="button" className="btn small" disabled={locating} onClick={() => void takeMyPosition()}>
-            {locating ? 'Localisation…' : '📍 Utiliser ma position (au club house)'}
+        <span className="lbl">Position (pour proposer le golf aux joueurs sur place)</span>
+        <div className="pos-row">
+          <button type="button" className="btn small" disabled={locating} onClick={() => void locate()}>
+            {locating ? 'Localisation…' : '📍 Utiliser ma position'}
           </button>
-          {d.lat && d.lng && (
+          {pos.lat !== null && pos.lng !== null ? (
             <a className="link small" target="_blank" rel="noreferrer"
-              href={`https://www.openstreetmap.org/?mlat=${num(d.lat)}&mlon=${num(d.lng)}#map=15/${num(d.lat)}/${num(d.lng)}`}>Vérifier sur la carte</a>
-          )}
+              href={`https://www.openstreetmap.org/?mlat=${pos.lat}&mlon=${pos.lng}#map=15/${pos.lat}/${pos.lng}`}>
+              Voir sur la carte
+            </a>
+          ) : <span className="muted small">Aucune position</span>}
         </div>
-        {geoMsg && <p className="muted small">{geoMsg}</p>}
-      </div>
-      {msg && <p className={msg.ok ? 'ok' : 'error'}>{msg.text}</p>}
-      <button className="btn block" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-    </form>
+        <p className="muted tiny">Identifiant : <code>{tenant.slug}</code></p>
+      </details>
+    </div>
   )
 }
