@@ -38,6 +38,8 @@ npm run preview    # sert le build sur http://localhost:4173 pour tester l'insta
 
 Après le premier déploiement, ajouter l'adresse du site dans Supabase → Authentication → URL Configuration (Site URL + Redirect URLs `https://<site>.netlify.app/**`) pour la connexion Direction.
 
+En ligne : https://golfpulse.netlify.app (domaine golfpulse.fr prévu plus tard).
+
 ## Base de données (Supabase)
 
 Les migrations sont dans `supabase/migrations/` (à exécuter dans l'ordre dans le SQL Editor, ou via `supabase db push`) :
