@@ -4,7 +4,7 @@ import { categoriesOf, categoryOf } from '../lib/categories'
 import { supabase } from '../lib/supabase'
 import { Camera } from './Camera'
 import { useTenant } from '../lib/useTenant'
-import { addReport } from '../lib/reports'
+import { addReport, meToo } from '../lib/reports'
 import { useOnline } from '../lib/useOnline'
 
 type Issue = { ticket_id: string; category: string; status: string; report_count: number; summary: string | null; urgent: boolean; public_note?: string | null }
@@ -38,6 +38,18 @@ export function ReportForm() {
   const nativeCamera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const [issues, setIssues] = useState<{ hole: number; list: Issue[] }>()
+  const [busy, setBusy] = useState<string>()
+  const [meTooError, setMeTooError] = useState<string>()
+  const confirmIssue = async (i: Issue) => {
+    setBusy(i.ticket_id); setMeTooError(undefined)
+    try {
+      const added = await meToo(i, hole)
+      navigate(added ? '/?merci=moi-aussi' : '/?merci=deja')
+    } catch {
+      setMeTooError('Impossible pour le moment. Réessaie avec du réseau.')
+      setBusy(undefined)
+    }
+  }
 
   // Problèmes déjà signalés sur ce trou (si le réseau le permet).
   const slug = tenant?.slug
@@ -86,10 +98,16 @@ export function ReportForm() {
                   {i.report_count} signalement{i.report_count > 1 ? 's' : ''} · {STATUS[i.status] ?? i.status}
                 </span>
                 {i.public_note && <span className="small public-msg">💬 La direction : {i.public_note}</span>}
+                {online && (
+                  <button type="button" className="metoo" disabled={!!busy} onClick={() => void confirmIssue(i)}>
+                    {busy === i.ticket_id ? '…' : '👍 Moi aussi'}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
-          <p className="small">Même problème ? Signale-le quand même : il s'ajoute au ticket existant et montre à la direction que c'est important.</p>
+          {meTooError && <p className="error small">{meTooError}</p>}
+          <p className="small">Même problème ? Touche <strong>👍 Moi aussi</strong> : ça suffit pour montrer à la direction que c'est important.</p>
         </div>
       )}
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useInstallPrompt } from '../pwa/useInstallPrompt'
-import { markResolvedSeen, syncStatuses, useReports, type Report } from '../lib/reports'
+import { afterPhotoUrl, markResolvedSeen, syncStatuses, useReports, type Report } from '../lib/reports'
 import { categoryOf } from '../data/demo'
 import { fmtDate, KIND, usePosts } from '../lib/posts'
 import { levelOf, POINTS, useProfile } from '../lib/player'
@@ -59,9 +59,11 @@ export function PlayerHome() {
         <div className="card celebrate">
           <span className="ic">🎉</span>
           <div className="grow">
-            <strong>Merci ! +{POINTS.report} points</strong>
+            <strong>{thanks === 'deja' ? 'Déjà compté !' : `Merci ! +${POINTS.report} points`}</strong>
             <div className="small">{thanks === 'hors-ligne'
               ? 'Ton signalement partira dès que tu retrouveras du réseau.'
+              : thanks === 'deja' ? 'Tu avais déjà signalé ce problème : la direction l\'a bien noté.'
+              : thanks === 'moi-aussi' ? 'Ta confirmation est ajoutée : la direction voit que le problème gêne plusieurs joueurs.'
               : 'La direction est prévenue. Tu seras informé quand ce sera réglé.'}</div>
             {tenant && <ResolvedPush slug={tenant.slug} inline />}
           </div>
@@ -75,6 +77,7 @@ export function PlayerHome() {
           <div className="grow">
             <strong>Problème résolu au trou {r.hole}</strong>
             <div className="small">{categoryOf(r.category)?.label} : la direction l'a traité grâce à ton signalement. +{POINTS.resolved} points !</div>
+            {r.afterPhoto && <img className="resolved-photo" src={afterPhotoUrl(r.afterPhoto)} alt="Après intervention" loading="lazy" />}
           </div>
           <button className="link small" onClick={() => markResolvedSeen([r.id])}>OK</button>
         </div>
@@ -135,7 +138,7 @@ export function PlayerHome() {
 
       <h2>Mes signalements</h2>
       {pending > 0 && <p className="muted small">{pending} en attente d'envoi</p>}
-      {tenant && reports.length > 0 && !thanks && <ResolvedPush slug={tenant.slug} />}
+      {tenant && !thanks && <ResolvedPush slug={tenant.slug} />}
       {reports.length === 0 ? (
         <p className="muted">Aucun signalement pour l'instant.</p>
       ) : (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../../lib/useSession'
 import { registerCategories } from '../../lib/categories'
@@ -11,7 +11,7 @@ export type DirectionContext = {
   updateTenant: (t: Tenant) => void
 }
 
-function Login() {
+export function Login({ title = 'Espace direction', redirect = '/direction', intro }: { title?: string; redirect?: string; intro?: React.ReactNode }) {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   // Retour d'un lien de connexion refusé (expiré ou déjà utilisé) : Supabase le signale dans l'URL.
@@ -27,7 +27,7 @@ function Login() {
     e.preventDefault()
     setError(undefined)
     const { error } = await supabase.auth.signInWithOtp({
-      email, options: { emailRedirectTo: `${window.location.origin}/direction`, shouldCreateUser: true },
+      email, options: { emailRedirectTo: `${window.location.origin}${redirect}`, shouldCreateUser: true },
     })
     if (error) setError(error.message)
     else setSent(true)
@@ -35,7 +35,8 @@ function Login() {
   if (sent) return <div className="card">Un lien de connexion a été envoyé à <strong>{email}</strong>. Ouvrez-le sur cet appareil.</div>
   return (
     <form className="form card" onSubmit={submit}>
-      <h2>Espace direction</h2>
+      <h2>{title}</h2>
+      {intro}
       <label htmlFor="email">E-mail</label>
       <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       {error && <p className="error">{error}</p>}
@@ -64,7 +65,9 @@ export function DirectionLayout() {
       for (let i = 0; i < 3 && isMissingColumn(r.error); i++) r = await load()
       return r
     }
-    retry()
+    // Invitations reçues par e-mail : rattache d'abord le compte aux golfs concernés.
+    supabase.rpc('accept_invites').then(() => {}, () => {})
+      .then(retry)
       .then(({ data }) => {
         if (!alive) return
         const rows = (data ?? []) as unknown as { role: Membership['role']; tenants: Tenant | null }[]
@@ -83,7 +86,8 @@ export function DirectionLayout() {
       <div className="card">
         <h2>Accès en attente</h2>
         <p>Le compte <strong>{session.user.email}</strong> n'est encore rattaché à aucun golf.</p>
-        <p className="muted small">Un administrateur doit l'ajouter (fichier <code>supabase/setup-rattacher-direction.sql</code>).</p>
+        <p className="muted small">Si vous faites partie de l'équipe d'un golf, demandez à sa direction de vous inviter avec cette adresse e-mail.</p>
+        <p><Link className="btn" to="/inscription">Inscrire mon golf</Link></p>
         <button className="link" onClick={() => void supabase.auth.signOut()}>Se déconnecter</button>
       </div>
     )

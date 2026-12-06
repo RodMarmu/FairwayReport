@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { currentSlug, selectTenant } from '../lib/useTenant'
 
 // Arrivée depuis le QR code posé sur un départ : /t/<golf>/<trou>.
-// On choisit le golf puis on ouvre le formulaire avec le trou déjà rempli.
+// On choisit le golf puis on ouvre le formulaire avec le trou déjà rempli (/t/<golf> seul : accueil du golf).
 export function QrEntry() {
   const { slug = '', hole = '' } = useParams()
   const navigate = useNavigate()
@@ -11,7 +11,7 @@ export function QrEntry() {
 
   useEffect(() => {
     const n = Number(hole)
-    const target = n >= 1 && n <= 36 ? `/signaler?trou=${n}&qr=1` : '/signaler'
+    const target = n >= 1 && n <= 36 ? `/signaler?trou=${n}&qr=1` : '/'
     let alive = true
     const go = () => alive && navigate(target, { replace: true })
     // Hors réseau, on garde le golf déjà mémorisé s'il correspond.

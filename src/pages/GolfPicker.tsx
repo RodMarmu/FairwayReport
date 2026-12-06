@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { findGolfs, fmtKm, geoSupported, getPosition, nearby, type Coords, type GolfHit } from '../lib/geo'
 import { selectTenant, useTenant } from '../lib/useTenant'
 import { useOnline } from '../lib/useOnline'
@@ -136,6 +136,7 @@ export function GolfPicker() {
         </>
       )}
       {tenant && <button className="link small" onClick={() => navigate(-1)}>Annuler</button>}
+      <p className="small center"><Link to="/pro">Vous dirigez un golf ? Découvrez FairwayReport</Link></p>
       <p className="muted tiny">Annuaire des golfs © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>
     </div>
   )

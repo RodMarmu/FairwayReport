@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { fmtDate, KIND, usePosts, type Post, type PostKind } from '../../lib/posts'
 import { supabase } from '../../lib/supabase'
 import type { DirectionContext } from './DirectionLayout'
+import { BroadcastPanel } from './BroadcastPanel'
 
 type Draft = {
   id?: string; kind: PostKind; title: string; body: string
@@ -167,6 +168,7 @@ export function ClubAdmin() {
         </div>
         {canEdit && <button className="btn" onClick={() => setEditing(EMPTY)}>＋ Publier</button>}
       </section>
+      {canEdit && <BroadcastPanel tenantId={tenant.id} />}
       {(error || err) && <p className="error">{error ?? err}</p>}
 
       {kinds.length > 1 && (

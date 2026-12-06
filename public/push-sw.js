@@ -8,6 +8,7 @@ self.addEventListener('push', (event) => {
     icon: '/pwa-192x192.png',
     badge: '/pwa-64x64.png',
     tag: data.tag,
+    image: data.image,
     renotify: true,
     // Les alertes danger restent affichées et vibrent fort ; les bonnes nouvelles sont discrètes.
     requireInteraction: data.calm ? false : true,

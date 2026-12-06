@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { notifyResolved } from '../../lib/push'
 import type { DirectionContext } from './DirectionLayout'
 import { AlertsCard } from './AlertsCard'
+import { shortName, useTeam } from '../../lib/team'
 
 export type Status = 'nouveau' | 'pris_en_compte' | 'en_cours' | 'resolu'
 export const STATUSES: Status[] = ['nouveau', 'pris_en_compte', 'en_cours', 'resolu']
@@ -21,6 +22,15 @@ export type Ticket = {
   id: string; hole: number; category: string; urgent: boolean; status: Status
   report_count: number; first_reported_at: string; last_reported_at: string; summary: string | null
   public_note?: string | null
+  assigned_to?: string | null
+  after_photo?: string | null
+}
+export const TICKET_COLUMNS = 'id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary, public_note, assigned_to, after_photo'
+const BASE_COLUMNS = 'id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary, public_note'
+/** Colonnes du ticket ; sans l'équipe si le script SQL correspondant n'est pas encore passé. */
+export async function selectTickets<T>(q: (cols: string) => PromiseLike<{ data: T | null; error: { code?: string; message: string } | null }>) {
+  const r = await q(TICKET_COLUMNS)
+  return r.error?.code === '42703' ? q(BASE_COLUMNS) : r
 }
 
 export const ago = (iso: string) => {
@@ -50,22 +60,23 @@ export function StatusStepper({ value, onChange }: { value: Status; onChange: (s
   )
 }
 
-type Filter = 'ouverts' | 'urgents' | 'resolus'
+type Filter = 'moi' | 'ouverts' | 'urgents' | 'resolus'
 
 export function Tickets() {
-  const { tenant } = useOutletContext<DirectionContext>()
+  const { tenant, role, userId } = useOutletContext<DirectionContext>()
+  const { members } = useTeam(tenant.id)
   const [tickets, setTickets] = useState<Ticket[] | null>(null)
   const [error, setError] = useState<string>()
-  const [filter, setFilter] = useState<Filter>('ouverts')
+  const [filter, setFilter] = useState<Filter>(role === 'staff' ? 'moi' : 'ouverts')
   const [hole, setHole] = useState<number>()
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('tickets')
-      .select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary, public_note')
+    const { data, error } = await selectTickets<Ticket[]>((cols) => supabase.from('tickets')
+      .select(cols)
       .eq('tenant_id', tenant.id)
       .order('urgent', { ascending: false })
       .order('report_count', { ascending: false })
-      .order('last_reported_at', { ascending: false })
+      .order('last_reported_at', { ascending: false }) as unknown as PromiseLike<{ data: Ticket[] | null; error: { code?: string; message: string } | null }>)
     if (error) setError(error.message)
     else { setError(undefined); setTickets(data as Ticket[]) }
   }, [tenant.id])
@@ -89,8 +100,13 @@ export function Tickets() {
   const { open, groups } = useMemo(() => {
     const all = tickets ?? []
     const open = all.filter((t) => t.status !== 'resolu')
-    return { open, groups: { ouverts: open, urgents: open.filter((t) => t.urgent), resolus: all.filter((t) => t.status === 'resolu') } }
-  }, [tickets])
+    return { open, groups: {
+      moi: open.filter((t) => t.assigned_to === userId),
+      ouverts: open, urgents: open.filter((t) => t.urgent), resolus: all.filter((t) => t.status === 'resolu'),
+    } }
+  }, [tickets, userId])
+  const showMine = role === 'staff' || groups.moi.length > 0
+  const who = (id?: string | null) => shortName(members.find((m) => m.user_id === id)?.email)
   const holes = [...new Set(groups[filter].map((t) => t.hole))].sort((a, b) => a - b)
   const shown = groups[filter].filter((t) => !hole || t.hole === hole)
   const reports = open.reduce((n, t) => n + t.report_count, 0)
@@ -100,12 +116,12 @@ export function Tickets() {
       <AlertsCard tenantId={tenant.id} />
       {error && <p className="error">{error}</p>}
 
-      <div className="seg" role="tablist" aria-label="Filtre">
-        {(['ouverts', 'urgents', 'resolus'] as const).map((f) => (
+      <div className={`seg ${showMine ? 'four' : ''}`} role="tablist" aria-label="Filtre">
+        {(showMine ? ['moi', 'ouverts', 'urgents', 'resolus'] as const : ['ouverts', 'urgents', 'resolus'] as const).map((f) => (
           <button key={f} type="button" role="tab" aria-selected={filter === f}
             className={`seg-btn ${filter === f ? 'on' : ''} ${f === 'urgents' && groups.urgents.length ? 'has-urgent' : ''}`}
             onClick={() => { setFilter(f); setHole(undefined) }}>
-            {f === 'ouverts' ? 'Ouverts' : f === 'urgents' ? 'Urgents' : 'Résolus'}
+            {f === 'moi' ? 'À moi' : f === 'ouverts' ? 'Ouverts' : f === 'urgents' ? 'Urgents' : 'Résolus'}
             <span className="seg-count">{tickets ? groups[f].length : '·'}</span>
           </button>
         ))}
@@ -127,7 +143,7 @@ export function Tickets() {
       {tickets && shown.length === 0 && (
         <div className="empty">
           <span>{filter === 'resolus' ? '📭' : '🎉'}</span>
-          {filter === 'resolus' ? 'Aucun problème résolu pour l\'instant.' : filter === 'urgents' ? 'Aucune urgence en cours.' : 'Rien à traiter : le parcours est au top !'}
+          {filter === 'moi' ? 'Aucune tâche ne vous est confiée pour le moment.' : filter === 'resolus' ? 'Aucun problème résolu pour l\'instant.' : filter === 'urgents' ? 'Aucune urgence en cours.' : 'Rien à traiter : le parcours est au top !'}
         </div>
       )}
 
@@ -149,6 +165,8 @@ export function Tickets() {
                   <div className="tcard-meta">
                     <span className={`sbadge s-${t.status}`}>{STATUS_LABEL[t.status]}</span>
                     <span>👤 {t.report_count}</span>
+                    {t.assigned_to && <span className="assignee">👷 {t.assigned_to === userId ? 'moi' : who(t.assigned_to) || 'équipe'}</span>}
+                    {t.after_photo && <span>📸</span>}
                     <span>{ago(t.last_reported_at)}</span>
                   </div>
                 </div>

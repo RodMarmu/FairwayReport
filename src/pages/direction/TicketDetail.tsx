@@ -5,7 +5,9 @@ import { fmtDate } from '../../lib/posts'
 import { supabase } from '../../lib/supabase'
 import { notifyResolved } from '../../lib/push'
 import type { DirectionContext } from './DirectionLayout'
-import { ago, STATUS_LABEL, StatusStepper, type Status, type Ticket } from './Tickets'
+import { ago, selectTickets, STATUS_LABEL, StatusStepper, type Status, type Ticket } from './Tickets'
+import { shortName, useTeam } from '../../lib/team'
+import { compressImage } from '../../lib/image'
 
 // Réponses fréquentes de la direction, à compléter librement.
 const PUBLIC_NOTES = [
@@ -18,12 +20,15 @@ const PUBLIC_NOTES = [
 ]
 
 type Report = { id: string; description: string; photo_path: string | null; created_at: string; players: { pseudo: string } | null }
-type Event = { id: number; kind: 'statut' | 'note' | 'ia' | 'public'; status: Status | null; note: string | null; user_id: string | null; created_at: string }
+type Event = { id: number; kind: 'statut' | 'note' | 'ia' | 'public' | 'assign' | 'photo'; status: Status | null; note: string | null; user_id: string | null; created_at: string }
 type Save = 'idle' | 'saving' | 'saved' | 'error'
 
 export function TicketDetail() {
   const { id } = useParams()
-  const { tenant } = useOutletContext<DirectionContext>()
+  const { tenant, userId } = useOutletContext<DirectionContext>()
+  const { members } = useTeam(tenant.id)
+  const [uploading, setUploading] = useState(false)
+  const photoInput = useRef<HTMLInputElement>(null)
   const [ticket, setTicket] = useState<Ticket | null>()
   const [reports, setReports] = useState<Report[]>([])
   const [photos, setPhotos] = useState<Record<string, string>>({})
@@ -39,7 +44,7 @@ export function TicketDetail() {
   const load = useCallback(async () => {
     if (!id) return
     const [t, r, e] = await Promise.all([
-      supabase.from('tickets').select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary, public_note').eq('id', id).maybeSingle(),
+      selectTickets<Ticket>((cols) => supabase.from('tickets').select(cols).eq('id', id).maybeSingle() as unknown as PromiseLike<{ data: Ticket | null; error: { code?: string; message: string } | null }>),
       supabase.from('reports').select('id, description, photo_path, created_at, players(pseudo)').eq('ticket_id', id).order('created_at', { ascending: false }),
       supabase.from('ticket_events').select('id, kind, status, note, user_id, created_at').eq('ticket_id', id).order('created_at', { ascending: false }),
     ])
@@ -93,6 +98,31 @@ export function TicketDetail() {
     flash('saved')
     void load()
   }
+  const assign = async (uid: string | null) => {
+    setTicket({ ...ticket, assigned_to: uid })
+    flash('saving')
+    const { error } = await supabase.from('tickets').update({ assigned_to: uid }).eq('id', ticket.id)
+    if (error) { setError(error.message); flash('error') } else flash('saved')
+    void load()
+  }
+  const uploadAfter = async (file: File) => {
+    setUploading(true); setError(undefined)
+    try {
+      const blob = await compressImage(file)
+      const path = `${tenant.slug}/${ticket.id}-${Date.now()}.jpg`
+      const up = await supabase.storage.from('after-photos').upload(path, blob, { contentType: 'image/jpeg' })
+      if (up.error) throw up.error
+      const { error } = await supabase.from('tickets').update({ after_photo: path }).eq('id', ticket.id)
+      if (error) throw error
+      flash('saved')
+      void load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Envoi de la photo impossible')
+    } finally {
+      setUploading(false)
+    }
+  }
+  const afterUrl = ticket.after_photo ? supabase.storage.from('after-photos').getPublicUrl(ticket.after_photo).data.publicUrl : null
   const addNote = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!note.trim()) return
@@ -129,6 +159,43 @@ export function TicketDetail() {
         <StatusStepper value={ticket.status} onChange={(s) => void setStatus(s)} />
       </section>
       {error && <p className="error">{error}</p>}
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>👷 Intervention</h2>
+          <span className="muted small">{ticket.assigned_to ? (ticket.assigned_to === userId ? 'Confié à vous' : `Confié à ${shortName(members.find((m) => m.user_id === ticket.assigned_to)?.email) || 'l\'équipe'}`) : 'Personne'}</span>
+        </div>
+        {members.length > 1 ? (
+          <div className="quick assign">
+            <button type="button" className={!ticket.assigned_to ? 'on' : ''} onClick={() => void assign(null)}>Personne</button>
+            {members.map((m) => (
+              <button key={m.user_id} type="button" className={ticket.assigned_to === m.user_id ? 'on' : ''} onClick={() => void assign(m.user_id)}>
+                {m.user_id === userId ? 'Moi' : shortName(m.email)}{m.role === 'staff' ? ' 👷' : ''}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="hint">Invitez votre jardinier dans <Link to="/direction/golf" className="link small">Golf → Équipe</Link> pour lui confier ce ticket.</p>
+        )}
+        <div className="after">
+          {afterUrl ? (
+            <button type="button" className="after-photo" onClick={() => setZoom(afterUrl)} aria-label="Agrandir la photo après">
+              <img src={afterUrl} alt="Après intervention" /><span>Après</span>
+            </button>
+          ) : null}
+          <div className="grow">
+            <button type="button" className="btn ghost small" disabled={uploading} onClick={() => photoInput.current?.click()}>
+              {uploading ? 'Envoi…' : afterUrl ? '📸 Changer la photo après' : '📸 Ajouter une photo après'}
+            </button>
+            <p className="hint" style={{ margin: '6px 0 0' }}>Les joueurs qui ont signalé la reçoivent avec le « C'est réparé ! ».</p>
+            {afterUrl && ticket.status !== 'resolu' && (
+              <button type="button" className="btn small" style={{ marginTop: 8 }} onClick={() => void setStatus('resolu')}>✓ Marquer résolu</button>
+            )}
+          </div>
+          <input ref={photoInput} type="file" accept="image/*" capture="environment" hidden
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadAfter(f) }} />
+        </div>
+      </section>
 
       <section className="panel">
         <div className="panel-head">
@@ -186,7 +253,10 @@ export function TicketDetail() {
             <li key={ev.id} className={`ev-${ev.kind}`}>
               <div className="ev-body">
                 {ev.kind === 'ia' && '🤖 '}{ev.kind === 'public' && <>💬 Message aux joueurs : </>}
-                {ev.kind === 'statut' ? <>Statut → <strong>{STATUS_LABEL[ev.status!]}</strong></> : ev.note ?? <em className="muted">message retiré</em>}
+                {ev.kind === 'statut' ? <>Statut → <strong>{STATUS_LABEL[ev.status!]}</strong></>
+                  : ev.kind === 'assign' ? <>👷 Confié à <strong>{ev.note === 'personne' ? 'personne' : shortName(ev.note ?? '')}</strong></>
+                  : ev.kind === 'photo' ? <>📸 Photo après intervention ajoutée</>
+                  : ev.note ?? <em className="muted">message retiré</em>}
               </div>
               <span className="muted small">{fmtDate(ev.created_at)} · {ev.kind === 'ia' ? 'Assistant IA' : ev.user_id ? emails[ev.user_id] ?? 'Membre' : 'Système'}</span>
             </li>

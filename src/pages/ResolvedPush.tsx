@@ -30,7 +30,8 @@ export function ResolvedPush({ slug, inline = false }: { slug: string; inline?: 
     <div className={`push-row ${state}`}>
       <span className="ic">{state === 'on' ? '🔔' : '🔕'}</span>
       <div className="grow small">
-        <strong>{state === 'on' ? 'Notifications « c\'est réparé » activées' : 'Être prévenu quand c\'est réparé'}</strong>
+        <strong>{state === 'on' ? 'Notifications du golf activées' : 'Activer les notifications du golf'}</strong>
+        <div className="muted">Réparation de tes signalements et infos importantes (orage, fermeture…).</div>
         {state === 'ios-install' && <div className="muted">Sur iPhone : ajoute d'abord l'appli à l'écran d'accueil (Partager → Sur l'écran d'accueil).</div>}
         {state === 'denied' && <div className="muted">Les notifications sont bloquées pour ce site dans les réglages du navigateur.</div>}
         {error && <div className="error">{error}</div>}

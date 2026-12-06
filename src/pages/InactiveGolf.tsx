@@ -21,7 +21,7 @@ export function InactiveGolf({ tenant }: { tenant: Tenant }) {
 
   const share = async () => {
     const text = `Et si ${tenant.name} utilisait FairwayReport ? Les joueurs signalent les problèmes du parcours en 10 secondes, la direction les voit tout de suite.`
-    const url = window.location.origin
+    const url = `${window.location.origin}/pro`
     try {
       if (navigator.share) await navigator.share({ title: 'FairwayReport', text, url })
       else { await navigator.clipboard.writeText(`${text} ${url}`); setShared(true) }
@@ -44,6 +44,7 @@ export function InactiveGolf({ tenant }: { tenant: Tenant }) {
         {error && <p className="error">{error}</p>}
       </div>
       <p className="center"><Link to="/golf">Choisir un autre golf</Link></p>
+      <p className="center small">Vous dirigez ce golf ? <Link to={`/inscription?golf=${tenant.slug}`}>Inscrivez-le en quelques minutes</Link></p>
     </>
   )
 }

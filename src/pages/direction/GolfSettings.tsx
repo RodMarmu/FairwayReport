@@ -8,6 +8,7 @@ import type { DirectionContext } from './DirectionLayout'
 import { HoursEditor } from './HoursEditor'
 import { ExceptionsEditor } from './ExceptionsEditor'
 import { CategoriesEditor } from './CategoriesEditor'
+import { TeamEditor } from './TeamEditor'
 import type { Category } from '../../lib/categories'
 import type { HoursException, OpeningHours } from '../../data/hours'
 
@@ -25,7 +26,7 @@ type Save = 'idle' | 'saving' | 'saved' | 'error'
 
 // Écran « Golf » de la direction : tout s'enregistre tout seul, sans bouton.
 export function GolfSettings() {
-  const { tenant, updateTenant } = useOutletContext<DirectionContext>()
+  const { tenant, updateTenant, userId } = useOutletContext<DirectionContext>()
   const [status, setStatus] = useState(tenant.course_status)
   const [message, setMessage] = useState(tenant.course_message)
   const [cond, setCond] = useState<Conditions>(tenant.course_conditions ?? {})
@@ -166,6 +167,14 @@ export function GolfSettings() {
           <span className="muted small">{cats ? 'Personnalisées' : 'Par défaut'}</span>
         </div>
         <CategoriesEditor value={cats} onChange={(c) => { setCats(c); patch({ categories: c }, 800) }} />
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>👷 Équipe</h2>
+          <span className="muted small">Confiez les tickets au terrain</span>
+        </div>
+        <TeamEditor tenantId={tenant.id} userId={userId} />
       </section>
 
       <Link to="/direction/qr" className="panel link-panel">

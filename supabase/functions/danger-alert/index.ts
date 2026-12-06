@@ -5,7 +5,8 @@
 // POST { report_id } ou { ticket_id } → si le ticket est urgent et pas encore signalé, envoie une
 //        notification push à tous les membres du golf abonnés. Un ticket n'est alerté qu'une fois.
 // POST { resolved_ticket_id } → si le ticket est résolu, prévient une fois les joueurs qui l'avaient signalé
-//        et ont activé les notifications (« C'est réparé ! »).
+//        et ont activé les notifications (« C'est réparé ! »), avec la photo « après » s'il y en a une.
+// POST { broadcast_id } → envoie (une seule fois) le message de la direction à tous les joueurs abonnés du golf.
 //
 // Aucun secret à configurer : SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase.
 
@@ -70,9 +71,10 @@ Deno.serve(async (req) => {
   }
   if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405)
 
-  let body: { report_id?: string; ticket_id?: string; resolved_ticket_id?: string }
+  let body: { report_id?: string; ticket_id?: string; resolved_ticket_id?: string; broadcast_id?: string }
   try { body = await req.json() } catch { return json({ error: 'JSON invalide' }, 400) }
   if (body.resolved_ticket_id) return notifyResolved(body.resolved_ticket_id)
+  if (body.broadcast_id) return sendBroadcast(body.broadcast_id)
 
   let ticketId = body.ticket_id
   if (!ticketId && body.report_id && UUID.test(body.report_id)) {
@@ -145,7 +147,7 @@ async function notifyResolved(ticketId: string) {
   if (!UUID.test(ticketId)) return json({ status: 'ignore', reason: 'Ticket introuvable' })
   const { data, error } = await db.rpc('claim_resolved', { p_ticket: ticketId })
   if (error) return json({ error: error.message }, 500)
-  const rows = (data ?? []) as (Sub & { sub_id: string; hole: number; category: string; golf: string; tenant_id: string })[]
+  const rows = (data ?? []) as (Sub & { sub_id: string; hole: number; category: string; golf: string; tenant_id: string; after_photo: string | null })[]
   if (!rows.length) return json({ status: 'ok', sent: 0, reason: 'Pas résolu, déjà prévenu ou aucun joueur abonné' })
   const t = rows[0]
   const { data: golf } = await db.from('tenants').select('categories').eq('id', t.tenant_id).maybeSingle()
@@ -157,7 +159,25 @@ async function notifyResolved(ticketId: string) {
     url: '/',
     tag: `resolu-${ticketId}`,
     calm: true,
+    image: t.after_photo ? `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/after-photos/${t.after_photo}` : undefined,
   })
   const r = await send(rows.map((x) => ({ ...x, id: x.sub_id })), message, { urgent: false, topic: `r${ticketId.replaceAll('-', '').slice(0, 30)}` }, 'player_push')
+  return json({ status: 'ok', ...r })
+}
+
+// Message de la direction à tous les joueurs.
+async function sendBroadcast(id: string) {
+  if (!UUID.test(id)) return json({ status: 'ignore', reason: 'Message introuvable' })
+  const { data, error } = await db.rpc('claim_broadcast', { p_id: id })
+  if (error) return json({ error: error.message }, 500)
+  const rows = (data ?? []) as (Sub & { sub_id: string; title: string; body: string; golf: string })[]
+  if (!rows.length) {
+    await db.from('broadcasts').update({ sent_count: 0 }).eq('id', id).is('sent_count', null)
+    return json({ status: 'ok', sent: 0 })
+  }
+  const b = rows[0]
+  const message = JSON.stringify({ title: `📢 ${b.golf} : ${b.title}`, body: b.body, url: '/club', tag: `info-${id}`, calm: true })
+  const r = await send(rows.map((x) => ({ ...x, id: x.sub_id })), message, { urgent: true, topic: `b${id.replaceAll('-', '').slice(0, 30)}` }, 'player_push')
+  await db.from('broadcasts').update({ sent_count: r.sent }).eq('id', id)
   return json({ status: 'ok', ...r })
 }

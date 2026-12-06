@@ -1,4 +1,4 @@
-import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { PwaBanners } from './pwa/PwaBanners'
 import { useTenant } from './lib/useTenant'
 import { PlayerHome } from './pages/PlayerHome'
@@ -13,6 +13,8 @@ import { GolfSettings } from './pages/direction/GolfSettings'
 import { Stats } from './pages/direction/Stats'
 import { GolfPicker } from './pages/GolfPicker'
 import { QrEntry } from './pages/QrEntry'
+import { Signup } from './pages/Signup'
+import { Pro } from './pages/Pro'
 import { QrPosters } from './pages/direction/QrPosters'
 
 // Les pages joueur ont besoin d'un golf : sinon, on commence par le choisir.
@@ -25,17 +27,22 @@ if (location.pathname === '/' && /[#&]error=/.test(location.hash)) history.repla
 
 export default function App() {
   const tenant = useTenant()
+  const { pathname } = useLocation()
+  const pro = pathname === '/pro' || pathname === '/inscription'
   return (
     <div className="app">
       <header className="topbar">
         <span className="brand">⛳ FairwayReport</span>
-        <Link className="tenant" to="/golf" title="Changer de golf">{tenant ? `${tenant.name} ▾` : 'Choisir un golf'}</Link>
+        {pro ? <Link className="tenant" to="/direction">Espace direction</Link>
+          : <Link className="tenant" to="/golf" title="Changer de golf">{tenant ? `${tenant.name} ▾` : 'Choisir un golf'}</Link>}
       </header>
       <PwaBanners />
       <main className="content">
         <Routes>
           <Route path="/" element={<NeedGolf><PlayerHome /></NeedGolf>} />
           <Route path="/golf" element={<GolfPicker />} />
+          <Route path="/pro" element={<Pro />} />
+          <Route path="/inscription" element={<Signup />} />
           <Route path="/t/:slug/:hole?" element={<QrEntry />} />
           <Route path="/signaler" element={<NeedGolf><ReportForm /></NeedGolf>} />
           <Route path="/club" element={<NeedGolf><ClubNews /></NeedGolf>} />
@@ -51,13 +58,13 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <nav className="tabbar" aria-label="Navigation principale">
+      {!pro && <nav className="tabbar" aria-label="Navigation principale">
         <NavLink to="/" end><span className="ic">🏠</span>Accueil</NavLink>
         <NavLink to="/signaler"><span className="ic">📸</span>Signaler</NavLink>
         <NavLink to="/club"><span className="ic">📣</span>Club</NavLink>
         <NavLink to="/jeu"><span className="ic">🏅</span>Classement</NavLink>
         <NavLink to="/direction"><span className="ic">📊</span>Direction</NavLink>
-      </nav>
+      </nav>}
     </div>
   )
 }
