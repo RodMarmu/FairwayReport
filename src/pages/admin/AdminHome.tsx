@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { daysLeft, euros, fmtDay, FOUNDER_SEATS, PLANS, STATUS } from '../../lib/features'
+import { daysLeft, euros, FEATURES, fmtDay, FOUNDER_SEATS, PLANS, STATUS, type Plan } from '../../lib/features'
 import { ACTION, fmtDelay, fetchGolfs, fetchJournal, fetchOverview, trialAlert, validateGolf, type AdminGolf, type JournalRow, type Overview } from './adminApi'
 
 type Filter = 'tous' | 'en_attente' | 'essai' | 'fin_essai' | 'actif' | 'suspendu' | 'fondateurs'
@@ -77,6 +77,56 @@ function Compare({ golfs }: { golfs: AdminGolf[] }) {
         </table>
       </div>
       <p className="hint">« Équipe vue » : dernière action de la direction ou du terrain sur un ticket. En rouge : plus de 14 jours avec des problèmes ouverts.</p>
+    </section>
+  )
+}
+
+// Rappel : options actives golf par golf (✓ actif, — coupé ; contour orange = réglage forcé, différent de l'offre).
+function OptionsMatrix({ golfs }: { golfs: AdminGolf[] }) {
+  const rows = golfs.filter((g) => g.status && g.status !== 'en_attente')
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>Options actives par golf</h2><span className="muted small">état réel appliqué par le serveur</span></div>
+      <div className="admin-table-wrap">
+        <table className="admin-table matrix">
+          <thead>
+            <tr>
+              <th>Offre</th>
+              {FEATURES.map((f) => <th key={f.id} title={f.label}><span className="mx-ic">{f.icon}</span><span className="mx-lbl">{f.short}</span></th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {(Object.keys(PLANS) as Plan[]).map((p) => (
+              <tr key={p} className="mx-ref">
+                <td>{PLANS[p].label} <span className="muted">({PLANS[p].price} €)</span></td>
+                {FEATURES.map((f) => <td key={f.id}>{PLANS[p].features.includes(f.id) ? <span className="mx on">✓</span> : <span className="mx off">—</span>}</td>)}
+              </tr>
+            ))}
+            <tr className="mx-sep"><td colSpan={FEATURES.length + 1}>Golfs</td></tr>
+            {rows.map((g) => {
+              const closed = g.features.length === 0
+              return (
+                <tr key={g.id}>
+                  <td>
+                    <Link to={`/admin/golf/${g.id}`}>{g.name}</Link>
+                    <span className="muted small"> · {g.plan ? PLANS[g.plan].label : '—'}{g.status === 'essai' ? ' (essai)' : ''}{closed ? ' · fermé' : ''}</span>
+                  </td>
+                  {FEATURES.map((f) => {
+                    const on = g.features.includes(f.id)
+                    const forced = f.id in (g.options ?? {})
+                    return (
+                      <td key={f.id}>
+                        <span className={`mx ${on ? 'on' : 'off'} ${forced ? 'forced-cell' : ''}`} title={`${f.label} : ${on ? 'actif' : 'coupé'}${forced ? ' (forcé)' : ''}`}>{on ? '✓' : '—'}</span>
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">Les trois premières lignes rappellent le contenu de chaque offre (pendant l'essai : offre Club). Une case entourée en orange est un réglage forcé pour ce golf. Un golf suspendu, résilié ou en fin d'essai n'a aucune option.</p>
     </section>
   )
 }
@@ -186,6 +236,8 @@ export function AdminHome() {
           </ul>
         )}
       </section>
+
+      <OptionsMatrix golfs={golfs} />
 
       <Compare golfs={golfs} />
 

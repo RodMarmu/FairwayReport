@@ -5,15 +5,15 @@ export type Feature = 'signalements' | 'ia' | 'alerte_danger' | 'equipe' | 'mess
 export type Plan = 'essentiel' | 'club' | 'reseau'
 export type PlanStatus = 'en_attente' | 'essai' | 'actif' | 'suspendu' | 'resilie'
 
-export const FEATURES: { id: Feature; label: string; hint: string; icon: string }[] = [
-  { id: 'signalements', icon: '📸', label: 'Signalements et tickets', hint: 'QR codes, signalements, tickets, « C\'est réparé ! », état du parcours' },
-  { id: 'ia', icon: '🤖', label: 'Regroupement des doublons par l\'IA', hint: 'Un seul ticket quand plusieurs joueurs signalent le même problème' },
-  { id: 'alerte_danger', icon: '🚨', label: 'Alerte danger immédiate', hint: 'Notification sur le téléphone de la direction' },
-  { id: 'equipe', icon: '👷', label: 'Équipe terrain', hint: 'Inviter les jardiniers, leur confier des tickets' },
-  { id: 'messages', icon: '📢', label: 'Messages à tous les joueurs', hint: 'Notification envoyée à tous les téléphones' },
-  { id: 'vie_club', icon: '📣', label: 'Vie du club', hint: 'Actus, compétitions, club house (les fermetures restent incluses)' },
-  { id: 'stats', icon: '📊', label: 'Statistiques', hint: 'Onglet Stats de la direction' },
-  { id: 'classement', icon: '🏅', label: 'Points et classement des joueurs', hint: 'Points, niveaux, badges et classement du club' },
+export const FEATURES: { id: Feature; label: string; short: string; hint: string; icon: string }[] = [
+  { id: 'signalements', short: 'Signale­ments', icon: '📸', label: 'Signalements et tickets', hint: 'QR codes, signalements, tickets, « C\'est réparé ! », état du parcours' },
+  { id: 'ia', short: 'IA', icon: '🤖', label: 'Regroupement des doublons par l\'IA', hint: 'Un seul ticket quand plusieurs joueurs signalent le même problème' },
+  { id: 'alerte_danger', short: 'Alerte danger', icon: '🚨', label: 'Alerte danger immédiate', hint: 'Notification sur le téléphone de la direction' },
+  { id: 'equipe', short: 'Équipe terrain', icon: '👷', label: 'Équipe terrain', hint: 'Inviter les jardiniers, leur confier des tickets' },
+  { id: 'messages', short: 'Messages', icon: '📢', label: 'Messages à tous les joueurs', hint: 'Notification envoyée à tous les téléphones' },
+  { id: 'vie_club', short: 'Vie du club', icon: '📣', label: 'Vie du club', hint: 'Actus, compétitions, club house (les fermetures restent incluses)' },
+  { id: 'stats', short: 'Stats', icon: '📊', label: 'Statistiques', hint: 'Onglet Stats de la direction' },
+  { id: 'classement', short: 'Classe­ment', icon: '🏅', label: 'Points et classement des joueurs', hint: 'Points, niveaux, badges et classement du club' },
 ]
 
 export const PLANS: Record<Plan, { label: string; price: number; annual: number; who: string; features: Feature[] }> = {
