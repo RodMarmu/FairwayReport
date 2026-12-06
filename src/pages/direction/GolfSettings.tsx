@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { getPosition } from '../../lib/geo'
+import { CONDITIONS, type Conditions } from '../../data/conditions'
 import { tenantColumns, type CourseStatus, type Tenant } from '../../lib/useTenant'
 import type { DirectionContext } from './DirectionLayout'
 
@@ -13,6 +14,14 @@ export function GolfSettings() {
     name: tenant.name, holes: tenant.holes, course_status: tenant.course_status, course_message: tenant.course_message,
     city: tenant.city ?? '', lat: tenant.lat?.toString() ?? '', lng: tenant.lng?.toString() ?? '',
   })
+  const [cond, setCond] = useState<Conditions>(tenant.course_conditions ?? {})
+  const setOne = (id: string, v: boolean | undefined) => {
+    const next = { ...cond }
+    if (v === undefined) delete next[id]
+    else next[id] = v
+    setCond(next)
+  }
+  const groups = [...new Set(CONDITIONS.map((c) => c.group))]
   const [locating, setLocating] = useState(false)
   const [geoMsg, setGeoMsg] = useState<string>()
 
@@ -40,7 +49,7 @@ export function GolfSettings() {
     const { data, error } = await supabase.from('tenants')
       .update({
         name: d.name.trim(), holes: d.holes, course_status: d.course_status, course_message: d.course_message.trim(),
-        city: d.city.trim(), lat: num(d.lat), lng: num(d.lng),
+        city: d.city.trim(), lat: num(d.lat), lng: num(d.lng), course_conditions: cond,
       })
       .eq('id', tenant.id).select(tenantColumns()).single()
     setSaving(false)
@@ -62,6 +71,25 @@ export function GolfSettings() {
         <label htmlFor="g-msg">Message affiché aux joueurs</label>
         <input id="g-msg" maxLength={280} value={d.course_message} onChange={(e) => setD({ ...d, course_message: e.target.value })}
           placeholder="Ex. : Greens carottés, voiturettes interdites" />
+      </div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Conditions du jour</h2>
+        <p className="muted small">Laissez sur « – » ce qui ne s'applique pas : rien n'est affiché aux joueurs.</p>
+        {groups.map((g) => (
+          <div key={g} className="cond-group">
+            <h3>{g}</h3>
+            {CONDITIONS.filter((c) => c.group === g).map((c) => (
+              <div key={c.id} className="cond-row">
+                <span className="grow">{c.icon} {c.label}</span>
+                <div className="yesno" role="group" aria-label={c.label}>
+                  <button type="button" className={cond[c.id] === true ? 'on yes' : ''} onClick={() => setOne(c.id, true)}>Oui</button>
+                  <button type="button" className={cond[c.id] === false ? 'on no' : ''} onClick={() => setOne(c.id, false)}>Non</button>
+                  <button type="button" className={cond[c.id] === undefined ? 'on' : ''} onClick={() => setOne(c.id, undefined)} aria-label="Non précisé">–</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Golf</h2>

@@ -6,8 +6,18 @@ import { supabase } from '../../lib/supabase'
 import type { DirectionContext } from './DirectionLayout'
 import { STATUS_LABEL, StatusSelect, type Status, type Ticket } from './Tickets'
 
+// Réponses fréquentes de la direction, à compléter librement.
+const PUBLIC_NOTES = [
+  'Intervention prévue cette semaine',
+  'Travaux programmés cet hiver',
+  'Doit être voté en AG',
+  'En attente de budget',
+  'Dépend de la météo',
+  'Hors du périmètre du golf (commune)',
+]
+
 type Report = { id: string; description: string; photo_path: string | null; created_at: string; players: { pseudo: string } | null }
-type Event = { id: number; kind: 'statut' | 'note' | 'ia'; status: Status | null; note: string | null; user_id: string | null; created_at: string }
+type Event = { id: number; kind: 'statut' | 'note' | 'ia' | 'public'; status: Status | null; note: string | null; user_id: string | null; created_at: string }
 
 export function TicketDetail() {
   const { id } = useParams()
@@ -18,19 +28,21 @@ export function TicketDetail() {
   const [events, setEvents] = useState<Event[]>([])
   const [emails, setEmails] = useState<Record<string, string>>({})
   const [note, setNote] = useState('')
+  const [publicNote, setPublicNote] = useState<string>()
   const [error, setError] = useState<string>()
   const [zoom, setZoom] = useState<string>()
 
   const load = useCallback(async () => {
     if (!id) return
     const [t, r, e] = await Promise.all([
-      supabase.from('tickets').select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary').eq('id', id).maybeSingle(),
+      supabase.from('tickets').select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary, public_note').eq('id', id).maybeSingle(),
       supabase.from('reports').select('id, description, photo_path, created_at, players(pseudo)').eq('ticket_id', id).order('created_at', { ascending: false }),
       supabase.from('ticket_events').select('id, kind, status, note, user_id, created_at').eq('ticket_id', id).order('created_at'),
     ])
     const err = t.error ?? r.error ?? e.error
     if (err) { setError(err.message); return }
     setTicket(t.data as Ticket | null)
+    setPublicNote((t.data as Ticket | null)?.public_note ?? '')
     setReports((r.data ?? []) as unknown as Report[])
     setEvents((e.data ?? []) as Event[])
     // Photos privées : liens signés valables 1 heure.
@@ -56,6 +68,11 @@ export function TicketDetail() {
     setTicket({ ...ticket, status })
     const { error } = await supabase.from('tickets').update({ status }).eq('id', ticket.id)
     if (error) setError(error.message)
+    void load()
+  }
+  const savePublicNote = async (text: string) => {
+    const { error } = await supabase.from('tickets').update({ public_note: text.trim() || null }).eq('id', ticket.id)
+    if (error) { setError(error.message); return }
     void load()
   }
   const addNote = async (e: React.FormEvent) => {
@@ -84,6 +101,23 @@ export function TicketDetail() {
       </div>
       {error && <p className="error">{error}</p>}
 
+      <div className="card public-note">
+        <h3>💬 Message aux joueurs</h3>
+        <p className="muted small">Affiché aux golfeurs sur l'accueil et dans le suivi de leurs signalements.</p>
+        <div className="chips">
+          {PUBLIC_NOTES.map((n) => (
+            <button type="button" key={n} className={`chip ${publicNote === n ? 'on' : ''}`} onClick={() => setPublicNote(n)}>{n}</button>
+          ))}
+        </div>
+        <textarea rows={2} maxLength={280} value={publicNote ?? ''} onChange={(e) => setPublicNote(e.target.value)}
+          placeholder="Ex. : travaux à voter lors de la prochaine AG" />
+        <div className="row-gap">
+          <button type="button" className="btn small" disabled={(publicNote ?? '').trim() === (ticket.public_note ?? '')}
+            onClick={() => void savePublicNote(publicNote ?? '')}>Publier</button>
+          {ticket.public_note && <button type="button" className="link small" onClick={() => void savePublicNote('')}>Retirer le message</button>}
+        </div>
+      </div>
+
       <h2>Signalements ({reports.length})</h2>
       <ul className="list">
         {reports.map((r) => (
@@ -105,7 +139,7 @@ export function TicketDetail() {
         {events.map((ev) => (
           <li key={ev.id}>
             <span className="muted small">{fmtDate(ev.created_at)} · {ev.kind === 'ia' ? 'Assistant IA' : ev.user_id ? emails[ev.user_id] ?? 'Membre' : 'Système'}</span>
-            <div className={ev.kind === 'ia' ? 'ai-event' : ''}>{ev.kind === 'ia' && '🤖 '}{ev.kind === 'statut' ? <>Statut → <strong>{STATUS_LABEL[ev.status!]}</strong></> : ev.note}</div>
+            <div className={ev.kind === 'ia' ? 'ai-event' : ''}>{ev.kind === 'ia' && '🤖 '}{ev.kind === 'public' && '💬 Message aux joueurs : '}{ev.kind === 'statut' ? <>Statut → <strong>{STATUS_LABEL[ev.status!]}</strong></> : ev.note}</div>
           </li>
         ))}
       </ul>

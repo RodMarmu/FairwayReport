@@ -12,6 +12,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 export type Ticket = {
   id: string; hole: number; category: string; urgent: boolean; status: Status
   report_count: number; first_reported_at: string; last_reported_at: string; summary: string | null
+  public_note?: string | null
 }
 
 export function StatusSelect({ value, onChange }: { value: Status; onChange: (s: Status) => void }) {
@@ -30,7 +31,7 @@ export function Tickets() {
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('tickets')
-      .select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary')
+      .select('id, hole, category, urgent, status, report_count, first_reported_at, last_reported_at, summary, public_note')
       .eq('tenant_id', tenant.id)
       .order('urgent', { ascending: false })
       .order('report_count', { ascending: false })
@@ -83,6 +84,7 @@ export function Tickets() {
               <Link to={`/direction/tickets/${t.id}`} className="grow plain">
                 <strong>Trou {t.hole} · {cat?.label ?? t.category}</strong>
                 {t.summary && <div className="small ai-summary">🤖 {t.summary}</div>}
+                {t.public_note && <div className="small public-msg">💬 {t.public_note}</div>}
                 <div className="muted small">Dernier signalement {new Date(t.last_reported_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</div>
               </Link>
               <span className="count" title="Nombre de joueurs ayant signalé">×{t.report_count}</span>

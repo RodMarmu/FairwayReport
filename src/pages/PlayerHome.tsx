@@ -8,6 +8,8 @@ import { levelOf, POINTS, useProfile } from '../lib/player'
 import { useTenant } from '../lib/useTenant'
 import { NearbyGolfBanner } from './NearbyGolfBanner'
 import { InactiveGolf } from './InactiveGolf'
+import { CourseBoard } from './CourseBoard'
+import { CONDITIONS, isGood } from '../data/conditions'
 
 const COURSE = {
   ouvert: { cls: 'pill-open', label: '● Ouvert' },
@@ -43,6 +45,8 @@ export function PlayerHome() {
   const newlyResolved = reports.filter((r) => r.ticketStatus === 'resolu' && !r.resolvedSeen)
   const pending = reports.filter((r) => r.status === 'en_attente').length
   const level = levelOf(profile?.points ?? 0)
+  const conditions = CONDITIONS.filter((c) => typeof tenant?.course_conditions?.[c.id] === 'boolean')
+    .map((c) => ({ ...c, v: tenant!.course_conditions[c.id] }))
 
   if (tenant && !tenant.active) return <><NearbyGolfBanner /><InactiveGolf tenant={tenant} /></>
 
@@ -95,6 +99,13 @@ export function PlayerHome() {
           {tenant?.course_message && <p className="small">{tenant.course_message}</p>}
         </div>
         <Link to="/signaler" className="btn">Signaler une anomalie</Link>
+        {conditions.length > 0 && (
+          <div className="conditions">
+            {conditions.map((c) => (
+              <span key={c.id} className={`cond ${isGood(c.id, c.v) ? 'good' : 'bad'}`}>{c.icon} {c.v ? c.yes : c.no}</span>
+            ))}
+          </div>
+        )}
       </div>
 
       {closures.map((c) => (
@@ -115,6 +126,8 @@ export function PlayerHome() {
         <span className="muted">›</span>
       </Link>
 
+      {tenant && <CourseBoard key={tenant.slug} slug={tenant.slug} />}
+
       <h2>Mes signalements</h2>
       {pending > 0 && <p className="muted small">{pending} en attente d'envoi</p>}
       {reports.length === 0 ? (
@@ -131,6 +144,7 @@ export function PlayerHome() {
                   <strong>Trou {r.hole} · {cat?.label}</strong>
                   <div className="muted small">{fmtDate(r.createdAt)}{r.description ? ` · ${r.description}` : ''}</div>
                   {r.ticketStatus === 'resolu' && r.resolvedAt && <div className="small seen">Résolu le {fmtDate(r.resolvedAt)}</div>}
+                  {r.publicNote && <div className="small public-msg">💬 La direction : {r.publicNote}</div>}
                   {r.ticketStatus !== 'resolu' && r.reportCount && r.reportCount > 1 && (
                     <div className="small seen">Signalé par {r.reportCount} joueurs</div>
                   )}

@@ -20,6 +20,8 @@ export type Report = {
   /** Statut du ticket côté direction (synchronisé). */
   ticketStatus?: 'nouveau' | 'pris_en_compte' | 'en_cours' | 'resolu'
   resolvedAt?: string | null
+  /** Message de la direction aux joueurs sur ce problème. */
+  publicNote?: string | null
   /** Le joueur a déjà vu le message « résolu, merci ». */
   resolvedSeen?: boolean
   error?: string
@@ -112,7 +114,7 @@ export async function syncStatuses() {
   syncing = true
   try {
     // Un appel par golf où le joueur a signalé quelque chose.
-    type Row = { report_id: string; status: Report['ticketStatus']; report_count: number; resolved_at: string | null }
+    type Row = { report_id: string; status: Report['ticketStatus']; report_count: number; resolved_at: string | null; public_note?: string | null }
     const slugs = [...new Set(cache.filter((r) => r.status === 'envoye').map((r) => r.tenantId))]
     const results = await Promise.all(slugs.map((slug) =>
       supabase.rpc('my_reports', { p_tenant_slug: slug, p_player_token: playerToken })))
@@ -121,9 +123,9 @@ export async function syncStatuses() {
     let changed = false
     const next = cache.map((r) => {
       const d = byId.get(r.id)
-      if (!d || (d.status === r.ticketStatus && d.report_count === r.reportCount)) return r
+      if (!d || (d.status === r.ticketStatus && d.report_count === r.reportCount && (d.public_note ?? null) === (r.publicNote ?? null))) return r
       changed = true
-      return { ...r, ticketStatus: d.status, reportCount: d.report_count, resolvedAt: d.resolved_at }
+      return { ...r, ticketStatus: d.status, reportCount: d.report_count, resolvedAt: d.resolved_at, publicNote: d.public_note ?? null }
     })
     if (changed) save(next)
   } finally {

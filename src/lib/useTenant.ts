@@ -8,8 +8,10 @@ export type Tenant = {
   city: string; lat: number | null; lng: number | null
   /** false : golf de l'annuaire qui n'utilise pas encore FairwayReport. */
   active: boolean
+  /** Conditions du jour en oui / non (voir src/data/conditions.ts). */
+  course_conditions: Record<string, boolean>
 }
-export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active'
+export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active, course_conditions'
 // Tant que le script SQL de l'annuaire n'est pas appliqué, la colonne active n'existe pas encore.
 const TENANT_COLUMNS_OLD: string = 'id, slug, name, holes, course_status, course_message, city, lat, lng'
 let hasActive = true
@@ -37,7 +39,7 @@ let current: Tenant | null = (() => {
 const listeners = new Set<() => void>()
 
 export function setTenant(t: Tenant) {
-  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true }
+  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true, course_conditions: t.course_conditions ?? {} }
   localStorage.setItem(KEY, JSON.stringify(current))
   listeners.forEach((l) => l())
 }
