@@ -13,7 +13,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
 
-const APP_URL = Deno.env.get('APP_URL') || 'https://fairwayreport.netlify.app'
+const APP_URL = Deno.env.get('APP_URL') || 'https://golfpulse.fr'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CATEGORY_LABEL: Record<string, string> = {
   bunker: 'Bunker', green: 'Green abîmé', arrosage: 'Arrosage', arbre: 'Arbre / branche',
