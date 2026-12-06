@@ -1,9 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { CATEGORIES } from '../data/demo'
+import { CATEGORIES, categoryOf } from '../data/demo'
+import { supabase } from '../lib/supabase'
+import { Camera } from './Camera'
 import { useTenant } from '../lib/useTenant'
 import { addReport } from '../lib/reports'
 import { useOnline } from '../lib/useOnline'
+
+type Issue = { ticket_id: string; category: string; status: string; report_count: number; summary: string | null; urgent: boolean }
+const STATUS: Record<string, string> = { nouveau: 'Signalé', pris_en_compte: 'Pris en compte', en_cours: 'En cours de traitement' }
 
 // Réduit la photo avant stockage pour rester léger hors-ligne.
 async function compress(file: File, max = 1280): Promise<string> {
@@ -24,6 +29,23 @@ export function ReportForm() {
   const [category, setCategory] = useState<string | null>(null)
   const [description, setDescription] = useState('')
   const [photo, setPhoto] = useState<string>()
+  const [camera, setCamera] = useState(false)
+  const nativeCamera = useRef<HTMLInputElement>(null)
+  const gallery = useRef<HTMLInputElement>(null)
+  const [issues, setIssues] = useState<{ hole: number; list: Issue[] }>()
+
+  // Problèmes déjà signalés sur ce trou (si le réseau le permet).
+  const slug = tenant?.slug
+  useEffect(() => {
+    if (!slug || !online) return
+    let alive = true
+    supabase.rpc('open_issues', { p_tenant_slug: slug, p_hole: hole }).then(({ data }) => {
+      if (alive) setIssues({ hole, list: (data as Issue[] | null) ?? [] })
+    })
+    return () => { alive = false }
+  }, [slug, hole, online])
+  const known = issues?.hole === hole ? issues.list : []
+  const pickFile = async (f: File | undefined) => { if (f) setPhoto(await compress(f)) }
 
   // Golf pas encore inscrit : l'accueil propose de le recommander.
   if (tenant && !tenant.active) return <Navigate to="/" replace />
@@ -46,6 +68,24 @@ export function ReportForm() {
         ))}
       </select>
 
+      {known.length > 0 && (
+        <div className="card known">
+          <strong>⚠️ Déjà signalé au trou {hole}</strong>
+          <ul>
+            {known.map((i) => (
+              <li key={i.ticket_id} className={category === i.category ? 'match' : ''}>
+                <span>{categoryOf(i.category)?.icon} <strong>{categoryOf(i.category)?.label ?? i.category}</strong>
+                  {i.summary ? ` : ${i.summary}` : ''}</span>
+                <span className="small muted">
+                  {i.report_count} signalement{i.report_count > 1 ? 's' : ''} · {STATUS[i.status] ?? i.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="small">Même problème ? Signale-le quand même : il s'ajoute au ticket existant et montre à la direction que c'est important.</p>
+        </div>
+      )}
+
       <label>Catégorie</label>
       <div className="cat-grid">
         {CATEGORIES.map((c) => (
@@ -62,18 +102,31 @@ export function ReportForm() {
         ))}
       </div>
 
-      <label htmlFor="photo">Photo</label>
-      <input
-        id="photo"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={async (e) => {
-          const f = e.target.files?.[0]
-          if (f) setPhoto(await compress(f))
-        }}
-      />
-      {photo && <img src={photo} alt="Aperçu" className="preview" />}
+      <label>Photo</label>
+      {photo ? (
+        <div className="photo-preview">
+          <img src={photo} alt="Aperçu de la photo" className="preview" />
+          <div className="row-gap">
+            <button type="button" className="btn small" onClick={() => setCamera(true)}>📷 Reprendre</button>
+            <button type="button" className="link small" onClick={() => setPhoto(undefined)}>Supprimer</button>
+          </div>
+        </div>
+      ) : (
+        <div className="photo-buttons">
+          <button type="button" className="btn" onClick={() => setCamera(true)}>📷 Prendre une photo</button>
+          <button type="button" className="btn ghost" onClick={() => gallery.current?.click()}>🖼️ Galerie</button>
+        </div>
+      )}
+      <input ref={nativeCamera} type="file" accept="image/*" capture="environment" hidden
+        onChange={(e) => void pickFile(e.target.files?.[0])} />
+      <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => void pickFile(e.target.files?.[0])} />
+      {camera && (
+        <Camera
+          onShot={(p) => { setPhoto(p); setCamera(false) }}
+          onClose={() => setCamera(false)}
+          onUnavailable={() => { setCamera(false); nativeCamera.current?.click() }}
+        />
+      )}
 
       <label htmlFor="desc">Description</label>
       <textarea id="desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}

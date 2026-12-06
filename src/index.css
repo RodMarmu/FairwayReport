@@ -178,3 +178,24 @@ p { margin: 4px 0; }
 .soon .ic { font-size: 40px; }
 .soon h2 { margin: 6px 0 2px; }
 .center { text-align: center; }
+
+/* ---------- Photo et appareil photo intégré ---------- */
+.photo-buttons { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.btn.ghost { background: #fff; color: var(--brand); border: 1.5px solid var(--brand); }
+.photo-preview .preview { display: block; max-height: 260px; object-fit: cover; width: 100%; }
+.photo-preview .row-gap { margin-top: 8px; }
+.camera { position: fixed; inset: 0; z-index: 100; background: #000; display: flex; flex-direction: column; }
+.camera video { flex: 1; width: 100%; min-height: 0; object-fit: cover; }
+.camera-error { position: absolute; top: 40%; left: 20px; right: 20px; color: #fff; text-align: center; }
+.camera-bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px calc(18px + env(safe-area-inset-bottom)); background: #000; }
+.camera-cancel { width: 80px; background: none; border: 0; color: #fff; font: inherit; font-size: 16px; cursor: pointer; text-align: left; }
+.shutter { width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 5px solid #bbb; box-shadow: 0 0 0 3px #fff; cursor: pointer; }
+.shutter:active { transform: scale(.93); }
+.shutter:disabled { opacity: .4; }
+
+/* ---------- Problèmes déjà signalés ---------- */
+.known { background: #fff8e8; border-color: #f0c46a; margin-top: 12px; }
+.known ul { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.known li { display: flex; flex-direction: column; gap: 2px; font-size: 14px; padding: 6px 8px; border-radius: 8px; background: #fff; }
+.known li.match { outline: 2px solid var(--brand); }
+.known p { margin: 0; }
