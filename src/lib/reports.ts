@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
 import { currentSlug } from './useTenant'
+import { isUrgentCategory } from './categories'
 import { playerToken } from './player'
 
 export type Report = {
@@ -79,7 +80,7 @@ async function sendReport(r: Report): Promise<number> {
   })
   if (error) throw error
   // Danger immédiat : la direction est prévenue tout de suite sur son téléphone.
-  if (r.category === 'danger') void supabase.functions.invoke('danger-alert', { body: { report_id: r.id } }).catch(() => {})
+  if (isUrgentCategory(r.category)) void supabase.functions.invoke('danger-alert', { body: { report_id: r.id } }).catch(() => {})
   // Déduplication par IA en arrière-plan : le résultat remonte ensuite via syncStatuses().
   void supabase.functions.invoke('ai-dedup', { body: { report_id: r.id } })
     .then(() => setTimeout(() => void syncStatuses(), 500))

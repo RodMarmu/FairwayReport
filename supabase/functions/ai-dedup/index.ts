@@ -87,6 +87,10 @@ Deno.serve(async (req) => {
   const { report, candidates } = ctx as Context
   // Garde-fous : signalement inconnu, déjà traité, ou trop ancien (évite les appels répétés).
   if (!report) return json({ status: 'inconnu' }, 404)
+  // Noms des catégories propres au golf (sinon les catégories par défaut).
+  const { data: own } = await db.from('reports').select('tenants(categories)').eq('id', reportId).maybeSingle()
+  const catLabel: Record<string, string> = { ...CATEGORY_LABEL }
+  for (const c of ((own?.tenants as unknown as { categories: { id: string; label: string }[] | null } | null)?.categories ?? [])) catLabel[c.id] = c.label
   if (report.checked) return json({ status: 'deja_traite' })
   if (report.age_minutes > 24 * 60) return json({ status: 'trop_ancien' })
 
@@ -114,13 +118,13 @@ Deno.serve(async (req) => {
   const image = (path: string | null) => {
     if (path && signed[path]) content.push({ type: 'image', source: { type: 'url', url: signed[path] } })
   }
-  text(`Golf : ${report.golf}. Trou ${report.hole}.\n\nNOUVEAU SIGNALEMENT\nCatégorie choisie : ${CATEGORY_LABEL[report.category] ?? report.category}\nDescription : ${report.description || '(aucune)'}\nPhoto : ${report.photo_path && signed[report.photo_path] ? 'ci-dessous' : 'aucune'}`)
+  text(`Golf : ${report.golf}. Trou ${report.hole}.\n\nNOUVEAU SIGNALEMENT\nCatégorie choisie : ${catLabel[report.category] ?? report.category}\nDescription : ${report.description || '(aucune)'}\nPhoto : ${report.photo_path && signed[report.photo_path] ? 'ci-dessous' : 'aucune'}`)
   image(report.photo_path)
   const labels = new Map<string, string>()
   options.forEach((c, i) => {
     const label = `T${i + 1}`
     labels.set(label, c.id)
-    text(`\nTICKET ${label} (ouvert, ${c.other_reports} signalement(s))\nCatégorie : ${CATEGORY_LABEL[c.category] ?? c.category}\n` +
+    text(`\nTICKET ${label} (ouvert, ${c.other_reports} signalement(s))\nCatégorie : ${catLabel[c.category] ?? c.category}\n` +
       (c.summary ? `Résumé : ${c.summary}\n` : '') +
       `Descriptions des joueurs : ${c.descriptions.length ? c.descriptions.map((d) => `« ${d} »`).join(' ; ') : '(aucune)'}\n` +
       `Photo : ${c.photo_path && signed[c.photo_path] ? 'ci-dessous' : 'aucune'}`)

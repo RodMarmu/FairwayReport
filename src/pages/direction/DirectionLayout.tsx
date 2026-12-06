@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../../lib/useSession'
+import { registerCategories } from '../../lib/categories'
 import { isMissingColumn, setTenant, tenantColumns, useTenant, type Tenant } from '../../lib/useTenant'
 
 export type DirectionContext = {
@@ -66,6 +67,7 @@ export function DirectionLayout() {
       .then(({ data }) => {
         if (!alive) return
         const rows = (data ?? []) as unknown as { role: Membership['role']; tenants: Tenant | null }[]
+        rows.forEach((r) => registerCategories(r.tenants?.categories))
         setMembers(rows.filter((r) => r.tenants).map((r) => ({ role: r.role, tenant: r.tenants! }))
           .sort((a, b) => a.tenant.name.localeCompare(b.tenant.name)))
       })

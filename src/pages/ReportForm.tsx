@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { CATEGORIES, categoryOf } from '../data/demo'
+import { categoriesOf, categoryOf } from '../lib/categories'
 import { supabase } from '../lib/supabase'
 import { Camera } from './Camera'
 import { useTenant } from '../lib/useTenant'
@@ -89,7 +89,7 @@ export function ReportForm() {
 
       <label>Catégorie</label>
       <div className="cat-grid">
-        {CATEGORIES.map((c) => (
+        {categoriesOf(tenant).filter((c) => !c.hidden).map((c) => (
           <button
             type="button"
             key={c.id}

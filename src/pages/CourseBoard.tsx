@@ -1,4 +1,5 @@
-import { CATEGORIES } from '../data/demo'
+import { categoriesOf, categoryOf, type Category } from '../lib/categories'
+import { useTenant } from '../lib/useTenant'
 import { useBoard, type BoardItem } from '../lib/board'
 import { fmtDate } from '../lib/posts'
 
@@ -12,8 +13,12 @@ const STATUS: Record<BoardItem['status'], { label: string; cls: string }> = {
 // Accueil : les problèmes connus du parcours, regroupés par catégorie, avec le statut posé par la direction.
 export function CourseBoard({ slug }: { slug: string }) {
   const items = useBoard(slug)
+  const tenant = useTenant()
   if (!items) return null
-  const groups = CATEGORIES.map((c) => ({ cat: c, list: items.filter((i) => i.category === c.id) }))
+  // Catégories du golf, plus celles d'anciens tickets (catégorie supprimée depuis).
+  const cats: Category[] = [...categoriesOf(tenant)]
+  for (const i of items) if (!cats.some((c) => c.id === i.category)) cats.push(categoryOf(i.category) ?? { id: i.category, label: i.category, icon: '📌' })
+  const groups = cats.map((c) => ({ cat: c, list: items.filter((i) => i.category === c.id) }))
     .filter((g) => g.list.length > 0)
     // Dangers d'abord, puis les catégories avec le plus de problèmes en cours.
     .sort((a, b) => Number(!!b.cat.urgent) - Number(!!a.cat.urgent)

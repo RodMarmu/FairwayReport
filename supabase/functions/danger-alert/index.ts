@@ -84,14 +84,16 @@ Deno.serve(async (req) => {
   const t = (claimed as { ticket_id: string; tenant_id: string; hole: number; category: string; summary: string | null; description: string | null; golf: string }[])[0]
   if (!t) return json({ status: 'ignore', reason: 'Pas urgent, résolu ou déjà alerté' })
 
+  const { data: golf } = await db.from('tenants').select('categories').eq('id', t.tenant_id).maybeSingle()
+  const own = (golf?.categories as { id: string; label: string }[] | null)?.find((c) => c.id === t.category)
   const { data: subs } = await db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('tenant_id', t.tenant_id)
   if (!subs?.length) return json({ status: 'ok', sent: 0, reason: 'Aucun téléphone abonné' })
 
   const { keys } = await getVapid()
   const app = await webpush.ApplicationServer.new({ contactInformation: APP_URL, vapidKeys: keys })
-  const detail = (t.summary || t.description || CATEGORY_LABEL[t.category] || t.category).slice(0, 140)
+  const detail = (t.summary || t.description || own?.label || CATEGORY_LABEL[t.category] || t.category).slice(0, 140)
   const message = JSON.stringify({
-    title: `🚨 Danger trou ${t.hole} – ${t.golf}`,
+    title: `🚨 ${t.category === 'danger' ? 'Danger' : own?.label ?? 'Urgent'} trou ${t.hole} – ${t.golf}`,
     body: detail,
     url: `/direction/tickets/${t.ticket_id}`,
     tag: `danger-${t.ticket_id}`,

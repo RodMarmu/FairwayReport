@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
+import { registerCategories, type Category } from './categories'
 
 export type CourseStatus = 'ouvert' | 'partiel' | 'ferme'
 export type Tenant = {
@@ -12,10 +13,12 @@ export type Tenant = {
   course_conditions: Record<string, boolean>
   /** Horaires par installation (voir src/data/hours.ts). */
   opening_hours: Record<string, Record<string, [string, string][]>>
+  /** Catégories propres au golf (null = catégories par défaut). */
+  categories: Category[] | null
 }
-export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active, course_conditions, opening_hours'
+export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active, course_conditions, opening_hours, categories'
 // Colonnes récentes : si un script SQL n'est pas encore appliqué, on lit sans elles.
-const OPTIONAL = ['active', 'course_conditions', 'opening_hours']
+const OPTIONAL = ['active', 'course_conditions', 'opening_hours', 'categories']
 let missing = new Set<string>()
 /** Colonnes de tenants à lire (sans celles qui n'existent pas encore en base). */
 export const tenantColumns = (): string => TENANT_COLUMNS.split(', ').filter((c) => !missing.has(c)).join(', ')
@@ -39,10 +42,12 @@ const KEY = 'fr.tenant.v2'
 let current: Tenant | null = (() => {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null }
 })()
+registerCategories(current?.categories)
 const listeners = new Set<() => void>()
 
 export function setTenant(t: Tenant) {
-  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true, course_conditions: t.course_conditions ?? {}, opening_hours: t.opening_hours ?? {} }
+  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true, course_conditions: t.course_conditions ?? {}, opening_hours: t.opening_hours ?? {}, categories: t.categories ?? null }
+  registerCategories(current.categories)
   localStorage.setItem(KEY, JSON.stringify(current))
   listeners.forEach((l) => l())
 }
