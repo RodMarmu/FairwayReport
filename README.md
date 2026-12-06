@@ -1,4 +1,4 @@
-# FairwayReport
+# GolfPulse
 
 PWA de signalement d'anomalies de parcours de golf (joueurs → direction), multi-golf, avec back office direction.
 

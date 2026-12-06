@@ -1,4 +1,4 @@
--- FairwayReport : schéma initial.
+-- GolfPulse (ex-FairwayReport) : schéma initial.
 -- Un "tenant" = un golf. Les joueurs signalent sans compte (via la fonction submit_report),
 -- la direction se connecte et ne voit que les données de son golf (RLS).
 

@@ -23,7 +23,7 @@ export function Pro() {
       <section className="pro-hero">
         <p className="eyebrow light">Pour les directions de golf</p>
         <h1>Vos golfeurs voient tout.<br />Faites-en vos meilleurs yeux sur le parcours.</h1>
-        <p className="pro-lead">FairwayReport permet aux joueurs de signaler un problème du parcours en 10 secondes. Vous le recevez trié, regroupé et localisé, et vous les tenez informés.</p>
+        <p className="pro-lead">GolfPulse permet aux joueurs de signaler un problème du parcours en 10 secondes. Vous le recevez trié, regroupé et localisé, et vous les tenez informés.</p>
         <div className="pro-cta">
           <Link to="/inscription" className="btn pro-btn">Inscrire mon golf</Link>
           <Link to="/t/golf-du-vert-parc" className="btn ghost pro-btn">Voir la démo</Link>

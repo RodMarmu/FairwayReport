@@ -3,7 +3,7 @@
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data && event.data.text() } }
-  event.waitUntil(self.registration.showNotification(data.title || '🚨 FairwayReport', {
+  event.waitUntil(self.registration.showNotification(data.title || '🚨 GolfPulse', {
     body: data.body || 'Nouveau danger signalé sur le parcours',
     icon: '/pwa-192x192.png',
     badge: '/pwa-64x64.png',

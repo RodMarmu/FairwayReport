@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { playerToken } from '../lib/player'
 import type { Tenant } from '../lib/useTenant'
 
-// Accueil d'un golf de l'annuaire qui n'utilise pas encore FairwayReport.
+// Accueil d'un golf de l'annuaire qui n'utilise pas encore GolfPulse.
 export function InactiveGolf({ tenant }: { tenant: Tenant }) {
   const [state, setState] = useState<{ recommendations: number; mine: boolean }>()
   const [error, setError] = useState<string>()
@@ -20,10 +20,10 @@ export function InactiveGolf({ tenant }: { tenant: Tenant }) {
   useEffect(() => { void call(false) }, [tenant.slug]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const share = async () => {
-    const text = `Et si ${tenant.name} utilisait FairwayReport ? Les joueurs signalent les problèmes du parcours en 10 secondes, la direction les voit tout de suite.`
+    const text = `Et si ${tenant.name} utilisait GolfPulse ? Les joueurs signalent les problèmes du parcours en 10 secondes, la direction les voit tout de suite.`
     const url = `${window.location.origin}/pro`
     try {
-      if (navigator.share) await navigator.share({ title: 'FairwayReport', text, url })
+      if (navigator.share) await navigator.share({ title: 'GolfPulse', text, url })
       else { await navigator.clipboard.writeText(`${text} ${url}`); setShared(true) }
     } catch { /* partage annulé */ }
   }
@@ -35,7 +35,7 @@ export function InactiveGolf({ tenant }: { tenant: Tenant }) {
         <div className="ic">⛳</div>
         <h2>{tenant.name}</h2>
         {tenant.city && <p className="muted small">{tenant.city}</p>}
-        <p><strong>Ce golf n'utilise pas encore FairwayReport.</strong> Les signalements seront possibles dès que la direction l'aura rejoint.</p>
+        <p><strong>Ce golf n'utilise pas encore GolfPulse.</strong> Les signalements seront possibles dès que la direction l'aura rejoint.</p>
         <p className="small">Recommande-le : plus les joueurs sont nombreux à le demander, plus le club a de raisons de s'y mettre.</p>
         {state?.mine
           ? <p className="ok">✓ Tu as recommandé ce golf{n > 1 ? `, avec ${n - 1} autre${n > 2 ? 's' : ''} joueur${n > 2 ? 's' : ''}` : ''}.</p>

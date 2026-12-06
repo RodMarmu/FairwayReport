@@ -105,7 +105,7 @@ export function GolfPicker() {
         aria-label="Rechercher un golf" autoComplete="off" enterKeyHint="search" autoFocus={geo.state === 'error'} />
 
       {pos && !query && hits && close.length === 0 && (
-        <p className="muted small">Aucun golf FairwayReport à moins de 3 km de vous. Choisissez dans la liste ou cherchez par nom.</p>
+        <p className="muted small">Aucun golf GolfPulse à moins de 3 km de vous. Choisissez dans la liste ou cherchez par nom.</p>
       )}
       {(
         <>
@@ -119,7 +119,7 @@ export function GolfPicker() {
                   onClick={() => void choose(g.slug)}>
                   <span className="grow">
                     <strong><Highlight text={g.name} query={query} /></strong>
-                    {g.active === false && <span className="tag-soon">Pas encore sur FairwayReport</span>}
+                    {g.active === false && <span className="tag-soon">Pas encore sur GolfPulse</span>}
                     <span className="small muted"><Highlight text={g.city} query={query} />{g.city && g.distance_km !== null ? ' · ' : ''}{fmtKm(g.distance_km)}</span>
                   </span>
                   <span aria-hidden>{choosing === g.slug ? '…' : tenant?.slug === g.slug ? '✓' : '›'}</span>
@@ -136,7 +136,7 @@ export function GolfPicker() {
         </>
       )}
       {tenant && <button className="link small" onClick={() => navigate(-1)}>Annuler</button>}
-      <p className="small center"><Link to="/pro">Vous dirigez un golf ? Découvrez FairwayReport</Link></p>
+      <p className="small center"><Link to="/pro">Vous dirigez un golf ? Découvrez GolfPulse</Link></p>
       <p className="muted tiny">Annuaire des golfs © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>
     </div>
   )

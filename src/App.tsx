@@ -32,7 +32,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">⛳ FairwayReport</span>
+        <span className="brand">⛳ GolfPulse</span>
         {pro ? <Link className="tenant" to="/direction">Espace direction</Link>
           : <Link className="tenant" to="/golf" title="Changer de golf">{tenant ? `${tenant.name} ▾` : 'Choisir un golf'}</Link>}
       </header>

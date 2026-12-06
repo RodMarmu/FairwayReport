@@ -62,7 +62,7 @@ export function Signup() {
       <div className="signup">
         <section className="panel center-panel">
           <div className="big-emoji">🎉</div>
-          <h2>{choice?.name} est sur FairwayReport !</h2>
+          <h2>{choice?.name} est sur GolfPulse !</h2>
           <p className="muted">Vous êtes la direction du golf. Trois étapes pour bien démarrer :</p>
         </section>
         <Link to="/direction/golf" className="panel link-panel"><span className="tcard-ic">⚙️</span><span className="grow"><strong>1. Régler le golf</strong><span className="muted small">État du parcours, horaires, catégories</span></span><span className="chev">›</span></Link>
@@ -85,7 +85,7 @@ export function Signup() {
                 {hits.map((h) => (
                   <li key={h.slug}>
                     <button type="button" onClick={() => remember({ slug: h.slug, name: h.name, city: h.city, holes: 18, active: h.active })}>
-                      <strong>{h.name}</strong><span className="muted small">{h.city}{h.active ? ' · déjà sur FairwayReport' : ''}</span>
+                      <strong>{h.name}</strong><span className="muted small">{h.city}{h.active ? ' · déjà sur GolfPulse' : ''}</span>
                     </button>
                   </li>
                 ))}
@@ -131,7 +131,7 @@ export function Signup() {
       {choice && !loading && (session ? (
         <section className="panel">
           <h2>Activer {choice.name}</h2>
-          <p className="muted small">Connecté avec <strong>{session.user.email}</strong>. Ce compte deviendra la direction du golf sur FairwayReport.</p>
+          <p className="muted small">Connecté avec <strong>{session.user.email}</strong>. Ce compte deviendra la direction du golf sur GolfPulse.</p>
           {error && <p className="error">{error}</p>}
           <button type="button" className="btn block" disabled={busy} onClick={() => void activate()}>{busy ? 'Activation…' : 'Activer mon golf'}</button>
         </section>

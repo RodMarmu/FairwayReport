@@ -7,7 +7,7 @@ export type Tenant = {
   id: string; slug: string; name: string; holes: number
   course_status: CourseStatus; course_message: string
   city: string; lat: number | null; lng: number | null
-  /** false : golf de l'annuaire qui n'utilise pas encore FairwayReport. */
+  /** false : golf de l'annuaire qui n'utilise pas encore GolfPulse. */
   active: boolean
   /** Conditions du jour en oui / non (voir src/data/conditions.ts). */
   course_conditions: Record<string, boolean>

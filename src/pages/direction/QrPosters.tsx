@@ -47,7 +47,7 @@ export function QrPosters() {
             <div className="qr-code" dangerouslySetInnerHTML={{ __html: svgs[h] ?? '' }} />
             <div className="qr-ask">Un problème sur {h ? 'ce trou' : 'le parcours'} ?</div>
             <div className="qr-sub">Scannez pour le signaler à la direction</div>
-            <div className="qr-foot">⛳ FairwayReport · {qrUrl(tenant.slug, h || undefined).replace(/^https?:\/\//, '')}</div>
+            <div className="qr-foot">⛳ GolfPulse · {qrUrl(tenant.slug, h || undefined).replace(/^https?:\/\//, '')}</div>
           </article>
         ))}
       </div>

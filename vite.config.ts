@@ -11,8 +11,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
         id: '/',
-        name: 'FairwayReport',
-        short_name: 'Fairway',
+        name: 'GolfPulse',
+        short_name: 'GolfPulse',
         description: "Signalez les anomalies du parcours à la direction de votre golf, et suivez la vie du club.",
         lang: 'fr',
         start_url: '/',
