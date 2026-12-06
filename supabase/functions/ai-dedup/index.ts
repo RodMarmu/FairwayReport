@@ -13,8 +13,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 const MODEL = Deno.env.get('AI_MODEL') || 'claude-haiku-5-5'
 // Le repli automatique en cas de refus n'existe que sur certains modèles (pas sur Haiku).
 const SERVER_FALLBACK = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'].includes(MODEL)
-const MERGE_MIN_CONFIDENCE = 0.7 // en dessous, on ne regroupe pas vers un autre ticket
-const SPLIT_MIN_CONFIDENCE = 0.6 // en dessous, on garde le regroupement automatique
+// Probabilité (donnée par l'IA) que le signalement décrive le même problème que le ticket le plus proche.
+const SAME_MIN = 0.7 // au-dessus : regroupé dans ce ticket
+const DISTINCT_MAX = 0.35 // en dessous : problème distinct (ticket séparé)
+// Entre les deux : doute, on garde l'affectation actuelle.
 
 const CATEGORY_LABEL: Record<string, string> = {
   bunker: 'Bunker', green: 'Green abîmé', arrosage: 'Arrosage', arbre: 'Arbre / branche',
@@ -38,18 +40,18 @@ type Context = {
     ticket_id: string; checked: boolean; age_minutes: number; golf: string } | null
   candidates: Candidate[]
 }
-type Decision = { match: string; confidence: number; reason: string; summary: string; urgent: boolean }
+type Decision = { best_match: string; same_probability: number; reason: string; summary: string; urgent: boolean }
 
 const SCHEMA = {
   type: 'object',
   properties: {
-    match: { type: 'string', description: 'Identifiant du ticket (T1, T2…) qui décrit le même problème, ou "aucun".' },
-    confidence: { type: 'number', description: 'Confiance dans la décision, entre 0 et 1.' },
+    best_match: { type: 'string', description: 'Identifiant du ticket le plus proche (T1, T2…), ou "aucun" si aucun ne parle du même genre de problème.' },
+    same_probability: { type: 'number', description: 'Probabilité, entre 0 et 1, que le nouveau signalement décrive exactement le même problème physique que best_match (0 si "aucun").' },
     reason: { type: 'string', description: 'Justification courte en français (une phrase).' },
     summary: { type: 'string', description: 'Résumé en une phrase, en français, du problème du ticket final (en combinant les signalements).' },
     urgent: { type: 'boolean', description: 'true seulement si le problème met des personnes en danger immédiat.' },
   },
-  required: ['match', 'confidence', 'reason', 'summary', 'urgent'],
+  required: ['best_match', 'same_probability', 'reason', 'summary', 'urgent'],
   additionalProperties: false,
 }
 
@@ -60,8 +62,9 @@ Décide si le nouveau signalement décrit le MÊME problème physique qu'un des 
 - Deux défauts différents sur le même trou (ex. bunker de gauche et bunker de droite, ou trou de taupe et arroseur cassé) sont des problèmes distincts.
 - La catégorie choisie par le joueur peut être fausse : fie-toi surtout à la description et aux photos.
 - Un signalement sans description ni photo, de même catégorie qu'un ticket du même trou, est probablement le même problème (confiance moyenne).
-- En cas de doute réel, réponds "aucun" avec une confiance basse : un doublon coûte moins cher à la direction qu'un problème masqué.
-Le résumé doit être factuel et utile au greenkeeper (quoi, où), sans inventer de détail.`
+- Indique le ticket le plus proche et une probabilité honnête que ce soit le même problème : proche de 1 si c'est clairement le même, proche de 0 si c'est clairement un autre défaut (autre objet ou autre endroit), autour de 0,5 si les informations ne permettent pas de trancher.
+- Un faux regroupement masque un problème à la direction : ne donne une probabilité élevée que si les indices concordent.
+Le résumé décrit le problème du ticket dans lequel le signalement finira (le ticket le plus proche si c'est le même problème, sinon le nouveau signalement seul). Il doit être factuel et utile au greenkeeper (quoi, où), sans inventer de détail.`
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -123,7 +126,7 @@ Deno.serve(async (req) => {
       `Photo : ${c.photo_path && signed[c.photo_path] ? 'ci-dessous' : 'aucune'}`)
     image(c.photo_path)
   })
-  text(`\nRéponds avec le ticket qui décrit le même problème (${[...labels.keys()].join(', ')}) ou "aucun".`)
+  text(`\nIndique le ticket le plus proche (${[...labels.keys()].join(', ')}) ou "aucun", et la probabilité que ce soit le même problème.`)
 
   const client = new Anthropic({ apiKey })
   let decision: Decision
@@ -146,13 +149,14 @@ Deno.serve(async (req) => {
     return skip('IA : réponse illisible')
   }
 
-  const confidence = Math.max(0, Math.min(1, Number(decision.confidence) || 0))
-  const matched = labels.get(decision.match.trim().toUpperCase()) ?? null
+  const best = labels.get(String(decision.best_match ?? '').trim().toUpperCase()) ?? null
+  const p = best ? Math.max(0, Math.min(1, Number(decision.same_probability) || 0)) : 0
   const assigned = report.ticket_id
   let target: string | null
-  if (matched && confidence >= MERGE_MIN_CONFIDENCE) target = matched
-  else if (!matched && confidence >= SPLIT_MIN_CONFIDENCE) target = null // problème distinct
+  if (best && p >= SAME_MIN) target = best // même problème
+  else if (p <= DISTINCT_MAX) target = null // problème distinct
   else target = assigned // doute : on garde l'affectation actuelle
+  const confidence = p
 
   // Le ticket propre au signalement (sans autre signalement) n'est pas une option : "null" = rester seul.
   if (target === assigned && !options.some((c) => c.id === assigned)) target = null
