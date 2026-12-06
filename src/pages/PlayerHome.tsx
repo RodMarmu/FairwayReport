@@ -7,6 +7,7 @@ import { fmtDate, KIND, usePosts } from '../lib/posts'
 import { levelOf, POINTS, useProfile } from '../lib/player'
 import { useTenant } from '../lib/useTenant'
 import { NearbyGolfBanner } from './NearbyGolfBanner'
+import { InactiveGolf } from './InactiveGolf'
 
 const COURSE = {
   ouvert: { cls: 'pill-open', label: '● Ouvert' },
@@ -42,6 +43,8 @@ export function PlayerHome() {
   const newlyResolved = reports.filter((r) => r.ticketStatus === 'resolu' && !r.resolvedSeen)
   const pending = reports.filter((r) => r.status === 'en_attente').length
   const level = levelOf(profile?.points ?? 0)
+
+  if (tenant && !tenant.active) return <><NearbyGolfBanner /><InactiveGolf tenant={tenant} /></>
 
   return (
     <>

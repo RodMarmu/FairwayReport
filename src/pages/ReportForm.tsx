@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { CATEGORIES } from '../data/demo'
 import { useTenant } from '../lib/useTenant'
 import { addReport } from '../lib/reports'
@@ -24,6 +24,9 @@ export function ReportForm() {
   const [category, setCategory] = useState<string | null>(null)
   const [description, setDescription] = useState('')
   const [photo, setPhoto] = useState<string>()
+
+  // Golf pas encore inscrit : l'accueil propose de le recommander.
+  if (tenant && !tenant.active) return <Navigate to="/" replace />
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()

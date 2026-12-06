@@ -6,8 +6,10 @@ export type Tenant = {
   id: string; slug: string; name: string; holes: number
   course_status: CourseStatus; course_message: string
   city: string; lat: number | null; lng: number | null
+  /** false : golf de l'annuaire qui n'utilise pas encore FairwayReport. */
+  active: boolean
 }
-export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng'
+export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active'
 
 // Golf choisi par le joueur (par géolocalisation ou à la main), partagé par toute l'appli
 // et mis en cache pour fonctionner hors-ligne.
@@ -18,7 +20,7 @@ let current: Tenant | null = (() => {
 const listeners = new Set<() => void>()
 
 export function setTenant(t: Tenant) {
-  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null }
+  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true }
   localStorage.setItem(KEY, JSON.stringify(current))
   listeners.forEach((l) => l())
 }

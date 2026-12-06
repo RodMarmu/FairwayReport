@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-export type GolfHit = { id: string; slug: string; name: string; city: string; distance_km: number | null }
+export type GolfHit = { id: string; slug: string; name: string; city: string; distance_km: number | null; active: boolean }
 export type Coords = { lat: number; lng: number }
 
 /** Distance en dessous de laquelle on considère que le joueur est « au golf ». */
