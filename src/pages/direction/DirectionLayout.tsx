@@ -107,6 +107,7 @@ export function DirectionLayout() {
         <nav className="subnav" aria-label="Back office">
           <NavLink to="/direction" end>Tickets</NavLink>
           <NavLink to="/direction/club">Vie du club</NavLink>
+          <NavLink to="/direction/stats">Stats</NavLink>
           {current.role === 'direction' && <NavLink to="/direction/golf">Golf</NavLink>}
         </nav>
         <button className="link small" onClick={() => void supabase.auth.signOut()}>Déconnexion</button>

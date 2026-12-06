@@ -10,6 +10,7 @@ import { Tickets } from './pages/direction/Tickets'
 import { TicketDetail } from './pages/direction/TicketDetail'
 import { ClubAdmin } from './pages/direction/ClubAdmin'
 import { GolfSettings } from './pages/direction/GolfSettings'
+import { Stats } from './pages/direction/Stats'
 import { GolfPicker } from './pages/GolfPicker'
 
 // Les pages joueur ont besoin d'un golf : sinon, on commence par le choisir.
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="tickets/:id" element={<TicketDetail />} />
             <Route path="club" element={<ClubAdmin />} />
             <Route path="golf" element={<GolfSettings />} />
+            <Route path="stats" element={<Stats />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
