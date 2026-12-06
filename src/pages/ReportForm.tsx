@@ -7,7 +7,7 @@ import { useTenant } from '../lib/useTenant'
 import { addReport } from '../lib/reports'
 import { useOnline } from '../lib/useOnline'
 
-type Issue = { ticket_id: string; category: string; status: string; report_count: number; summary: string | null; urgent: boolean }
+type Issue = { ticket_id: string; category: string; status: string; report_count: number; summary: string | null; urgent: boolean; public_note?: string | null }
 const STATUS: Record<string, string> = { nouveau: 'Signalé', pris_en_compte: 'Pris en compte', en_cours: 'En cours de traitement' }
 
 // Réduit la photo avant stockage pour rester léger hors-ligne.
@@ -79,6 +79,7 @@ export function ReportForm() {
                 <span className="small muted">
                   {i.report_count} signalement{i.report_count > 1 ? 's' : ''} · {STATUS[i.status] ?? i.status}
                 </span>
+                {i.public_note && <span className="small public-msg">💬 La direction : {i.public_note}</span>}
               </li>
             ))}
           </ul>
