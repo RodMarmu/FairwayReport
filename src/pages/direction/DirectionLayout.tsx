@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../../lib/useSession'
 import { registerCategories } from '../../lib/categories'
@@ -49,6 +49,7 @@ const PICK = 'fr.direction.tenant'
 
 export function DirectionLayout() {
   const { session, loading } = useSession()
+  const { pathname } = useLocation()
   const playerTenant = useTenant()
   const [members, setMembers] = useState<Membership[] | undefined>(undefined)
   const [picked, setPicked] = useState(() => localStorage.getItem(PICK))
@@ -103,14 +104,14 @@ export function DirectionLayout() {
           {members.map((m) => <option key={m.tenant.id} value={m.tenant.id}>{m.tenant.name}</option>)}
         </select>
       )}
-      <div className="row-between">
+      <div className="dir-top">
         <nav className="subnav" aria-label="Back office">
-          <NavLink to="/direction" end>Tickets</NavLink>
+          <NavLink to="/direction" end className={() => (/^\/direction(\/tickets.*)?\/?$/.test(pathname) ? 'active' : '')}>Tickets</NavLink>
           <NavLink to="/direction/club">Vie du club</NavLink>
           <NavLink to="/direction/stats">Stats</NavLink>
           {current.role === 'direction' && <NavLink to="/direction/golf">Golf</NavLink>}
         </nav>
-        <button className="link small" onClick={() => void supabase.auth.signOut()}>Déconnexion</button>
+        <button className="icon-btn" title="Déconnexion" aria-label="Déconnexion" onClick={() => void supabase.auth.signOut()}>⏻</button>
       </div>
       <Outlet key={current.tenant.id} context={ctx} />
     </>

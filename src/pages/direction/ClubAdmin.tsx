@@ -9,6 +9,18 @@ type Draft = {
   event_at: string; ends_at: string; hole: string; published: boolean
 }
 const EMPTY: Draft = { kind: 'actu', title: '', body: '', event_at: '', ends_at: '', hole: '', published: true }
+const KIND_HINT: Record<PostKind, string> = {
+  actu: 'Une info pour tous les joueurs',
+  competition: 'Date, format, inscriptions',
+  fermeture: 'Trou ou parcours fermé',
+  club_house: 'Menu, soirée, horaires',
+}
+const PLACEHOLDER: Record<PostKind, string> = {
+  actu: 'Ex. : Nouveau chariot de practice',
+  competition: 'Ex. : Coupe du Président',
+  fermeture: 'Ex. : Trou 12 fermé pour travaux',
+  club_house: 'Ex. : Soirée beaujolais vendredi',
+}
 
 // <input type="datetime-local"> travaille en heure locale sans fuseau.
 const toLocalInput = (iso: string | null) => {
@@ -17,19 +29,24 @@ const toLocalInput = (iso: string | null) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null)
+const toDraft = (p: Post): Draft => ({
+  id: p.id, kind: p.kind, title: p.title, body: p.body, event_at: toLocalInput(p.event_at),
+  ends_at: toLocalInput(p.ends_at), hole: p.hole ? String(p.hole) : '', published: p.published,
+})
 
 function PostForm({ initial, holes, onDone, tenantId }: { initial: Draft; holes: number; tenantId: string; onDone: () => void }) {
   const [d, setD] = useState(initial)
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
+  const dated = d.kind === 'competition' || d.kind === 'fermeture'
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
     const row = {
       tenant_id: tenantId, kind: d.kind, title: d.title.trim(), body: d.body.trim(),
-      event_at: fromLocalInput(d.event_at), ends_at: fromLocalInput(d.ends_at),
+      event_at: dated ? fromLocalInput(d.event_at) : null, ends_at: fromLocalInput(d.ends_at),
       hole: d.kind === 'fermeture' && d.hole ? Number(d.hole) : null, published: d.published,
       updated_at: new Date().toISOString(),
     }
@@ -42,57 +59,87 @@ function PostForm({ initial, holes, onDone, tenantId }: { initial: Draft; holes:
   }
 
   return (
-    <form className="form card" onSubmit={save}>
-      <h2 style={{ marginTop: 0 }}>{d.id ? 'Modifier la publication' : 'Nouvelle publication'}</h2>
-      <label>Type</label>
-      <div className="chips">
-        {(Object.keys(KIND) as PostKind[]).map((k) => (
-          <button type="button" key={k} className={`chip ${d.kind === k ? 'on' : ''}`} onClick={() => set('kind', k)}>
-            {KIND[k].icon} {KIND[k].label}
-          </button>
-        ))}
-      </div>
-      <label htmlFor="p-title">Titre</label>
-      <input id="p-title" required maxLength={120} value={d.title} onChange={(e) => set('title', e.target.value)}
-        placeholder={d.kind === 'fermeture' ? 'Ex. : Trou 12 fermé' : d.kind === 'competition' ? 'Ex. : Coupe du Président' : ''} />
-      <label htmlFor="p-body">Texte</label>
-      <textarea id="p-body" rows={4} maxLength={4000} value={d.body} onChange={(e) => set('body', e.target.value)} />
-      {d.kind === 'fermeture' && (
-        <>
-          <label htmlFor="p-hole">Concerne</label>
-          <select id="p-hole" value={d.hole} onChange={(e) => set('hole', e.target.value)}>
-            <option value="">Tout le parcours</option>
-            {Array.from({ length: holes }, (_, i) => <option key={i + 1} value={i + 1}>Trou {i + 1}</option>)}
-          </select>
-        </>
-      )}
-      {(d.kind === 'competition' || d.kind === 'fermeture') && (
-        <>
-          <label htmlFor="p-event">{d.kind === 'competition' ? 'Date de la compétition' : 'Début'}</label>
-          <input id="p-event" type="datetime-local" value={d.event_at} onChange={(e) => set('event_at', e.target.value)} />
-        </>
-      )}
-      <label htmlFor="p-ends">{d.kind === 'fermeture' ? 'Réouverture prévue' : 'Masquer automatiquement après'} (facultatif)</label>
-      <input id="p-ends" type="datetime-local" value={d.ends_at} onChange={(e) => set('ends_at', e.target.value)} />
-      <label className="check"><input type="checkbox" checked={d.published} onChange={(e) => set('published', e.target.checked)} /> Visible par les joueurs</label>
-      {error && <p className="error">{error}</p>}
-      <div className="row-between" style={{ marginTop: 14 }}>
-        <button type="button" className="link" onClick={onDone}>Annuler</button>
-        <button className="btn" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+    <form className="dir-page" onSubmit={save}>
+      <button type="button" className="back" onClick={onDone}>‹ Vie du club</button>
+      <section className="panel">
+        <h2>{d.id ? 'Modifier la publication' : 'Nouvelle publication'}</h2>
+        <div className="kind-tiles" role="radiogroup" aria-label="Type">
+          {(Object.keys(KIND) as PostKind[]).map((k) => (
+            <button type="button" key={k} role="radio" aria-checked={d.kind === k}
+              className={`kind-tile ${d.kind === k ? 'on' : ''}`} onClick={() => set('kind', k)}>
+              <span className="kt-ic">{KIND[k].icon}</span>
+              <strong>{KIND[k].label}</strong>
+              <span>{KIND_HINT[k]}</span>
+            </button>
+          ))}
+        </div>
+
+        <label className="lbl" htmlFor="p-title">Titre</label>
+        <input id="p-title" className="full" required maxLength={120} value={d.title}
+          onChange={(e) => set('title', e.target.value)} placeholder={PLACEHOLDER[d.kind]} />
+        <label className="lbl" htmlFor="p-body">Texte <span className="muted">(facultatif)</span></label>
+        <textarea id="p-body" className="full" rows={4} maxLength={4000} value={d.body} onChange={(e) => set('body', e.target.value)} />
+
+        {d.kind === 'fermeture' && (
+          <>
+            <span className="lbl">Concerne</span>
+            <div className="hole-grid">
+              <button type="button" className={`wide ${!d.hole ? 'on' : ''}`} onClick={() => set('hole', '')}>Tout le parcours</button>
+              {Array.from({ length: holes }, (_, i) => String(i + 1)).map((h) => (
+                <button type="button" key={h} className={d.hole === h ? 'on' : ''} onClick={() => set('hole', h)}>{h}</button>
+              ))}
+            </div>
+          </>
+        )}
+        <div className={`date-row ${dated ? '' : 'single'}`}>
+          {dated && (
+            <div>
+              <label className="lbl" htmlFor="p-event">{d.kind === 'competition' ? 'Date de la compétition' : 'Début'}</label>
+              <input id="p-event" className="full" type="datetime-local" value={d.event_at} onChange={(e) => set('event_at', e.target.value)} />
+            </div>
+          )}
+          <div>
+            <label className="lbl" htmlFor="p-ends">{d.kind === 'fermeture' ? 'Réouverture prévue' : 'Masquer après le'} <span className="muted">(facultatif)</span></label>
+            <input id="p-ends" className="full" type="datetime-local" value={d.ends_at} onChange={(e) => set('ends_at', e.target.value)} />
+          </div>
+        </div>
+        <label className="toggle-row">
+          <span><strong>Visible par les joueurs</strong><em>Sinon, gardée en brouillon</em></span>
+          <input type="checkbox" className="ios" checked={d.published} onChange={(e) => set('published', e.target.checked)} />
+        </label>
+        {error && <p className="error">{error}</p>}
+      </section>
+      <div className="sticky-actions">
+        <button type="button" className="btn ghost" onClick={onDone}>Annuler</button>
+        <button className="btn" disabled={saving || !d.title.trim()}>{saving ? 'Enregistrement…' : d.id ? 'Enregistrer' : 'Publier'}</button>
       </div>
     </form>
   )
 }
 
+type Filter = 'tout' | PostKind
+
 export function ClubAdmin() {
   const { tenant, role } = useOutletContext<DirectionContext>()
   const { posts, error, reload } = usePosts(tenant.id)
   const [editing, setEditing] = useState<Draft | null>(null)
+  const [filter, setFilter] = useState<Filter>('tout')
+  const [confirm, setConfirm] = useState<string>()
+  const [vis, setVis] = useState<Record<string, boolean>>({})
+  const [err, setErr] = useState<string>()
   const canEdit = role === 'direction'
 
   const remove = async (p: Post) => {
-    if (!window.confirm(`Supprimer « ${p.title} » ?`)) return
-    await supabase.from('posts').delete().eq('id', p.id)
+    setConfirm(undefined)
+    const { error } = await supabase.from('posts').delete().eq('id', p.id)
+    if (error) setErr(error.message)
+    void reload()
+  }
+  const toggle = async (p: Post, published: boolean) => {
+    navigator.vibrate?.(10)
+    setVis((v) => ({ ...v, [p.id]: published }))
+    const { error } = await supabase.from('posts').update({ published, updated_at: new Date().toISOString() }).eq('id', p.id)
+    if (error) { setErr(error.message); setVis((v) => ({ ...v, [p.id]: p.published })) }
     void reload()
   }
 
@@ -101,42 +148,87 @@ export function ClubAdmin() {
   }
 
   const now = Date.now()
+  const all = (posts ?? []).map((p) => ({ ...p, published: vis[p.id] ?? p.published }))
+  const kinds = (Object.keys(KIND) as PostKind[]).filter((k) => all.some((p) => p.kind === k))
+  const list = all.filter((p) => filter === 'tout' || p.kind === filter)
+  const expired = (p: Post) => !!p.ends_at && new Date(p.ends_at).getTime() < now
+  const sections: [string, Post[]][] = [
+    ['En ligne', list.filter((p) => p.published && !expired(p))],
+    ['Brouillons', list.filter((p) => !p.published && !expired(p))],
+    ['Terminées', list.filter(expired)],
+  ]
+
   return (
-    <>
-      <div className="row-between">
-        <h2>Vie du club</h2>
-        {canEdit && <button className="btn" onClick={() => setEditing(EMPTY)}>+ Publier</button>}
-      </div>
-      {error && <p className="error">{error}</p>}
-      {posts && posts.length === 0 && <p className="muted">Aucune publication. Les joueurs verront ici les actus, compétitions et fermetures.</p>}
-      <ul className="list">
-        {posts?.map((p) => {
-          const expired = p.ends_at && new Date(p.ends_at).getTime() < now
-          return (
-            <li key={p.id} className="card row">
-              <span className="ic">{KIND[p.kind].icon}</span>
-              <div className="grow">
-                <strong>{p.title}</strong>
-                <div className="muted small">
-                  {KIND[p.kind].label}{p.hole ? ` · trou ${p.hole}` : ''}{p.event_at ? ` · ${fmtDate(p.event_at)}` : ''}
-                  {p.ends_at ? ` · jusqu'au ${fmtDate(p.ends_at)}` : ''}
-                </div>
-                {!p.published && <span className="pill pill-warn">Brouillon</span>}
-                {expired && <span className="pill pill-muted">Expirée</span>}
-              </div>
-              {canEdit && (
-                <div className="actions">
-                  <button className="link small" onClick={() => setEditing({
-                    id: p.id, kind: p.kind, title: p.title, body: p.body, event_at: toLocalInput(p.event_at),
-                    ends_at: toLocalInput(p.ends_at), hole: p.hole ? String(p.hole) : '', published: p.published,
-                  })}>Modifier</button>
-                  <button className="link small danger" onClick={() => void remove(p)}>Supprimer</button>
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </>
+    <div className="dir-page">
+      <section className="panel club-head">
+        <div className="grow">
+          <h2>Vie du club</h2>
+          <p className="hint" style={{ margin: 0 }}>Actus, compétitions, fermetures et club house, affichés sur l'appli des joueurs.</p>
+        </div>
+        {canEdit && <button className="btn" onClick={() => setEditing(EMPTY)}>＋ Publier</button>}
+      </section>
+      {(error || err) && <p className="error">{error ?? err}</p>}
+
+      {kinds.length > 1 && (
+        <div className="quick">
+          <button type="button" className={filter === 'tout' ? 'on' : ''} onClick={() => setFilter('tout')}>Tout · {all.length}</button>
+          {kinds.map((k) => (
+            <button type="button" key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
+              {KIND[k].icon} {KIND[k].label} · {all.filter((p) => p.kind === k).length}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {posts && posts.length === 0 && (
+        <div className="empty">
+          <span>📣</span>
+          Aucune publication. Les joueurs verront ici les actus, compétitions et fermetures.
+          {canEdit && <button className="btn" onClick={() => setEditing(EMPTY)}>Écrire la première</button>}
+        </div>
+      )}
+
+      {sections.filter(([, ps]) => ps.length).map(([title, ps]) => (
+        <section key={title}>
+          <h3 className="tile-group">{title} · {ps.length}</h3>
+          <ul className="plist">
+            {ps.map((p) => (
+              <li key={p.id} className={`pcard k-${p.kind} ${p.published && !expired(p) ? '' : 'dim'}`}>
+                <button type="button" className="pcard-main" disabled={!canEdit} onClick={() => setEditing(toDraft(p))}>
+                  <span className="pcard-ic">{KIND[p.kind].icon}</span>
+                  <span className="grow">
+                    <strong>{p.title}</strong>
+                    <span className="pcard-meta">
+                      {KIND[p.kind].label}
+                      {p.kind === 'fermeture' && (p.hole ? ` · trou ${p.hole}` : ' · tout le parcours')}
+                      {p.event_at && ` · ${fmtDate(p.event_at)}`}
+                      {p.ends_at && ` · jusqu'au ${fmtDate(p.ends_at, false)}`}
+                    </span>
+                    {p.body && <span className="pcard-body">{p.body}</span>}
+                  </span>
+                </button>
+                {canEdit && (
+                  <div className="pcard-actions">
+                    <label className="mini-toggle">
+                      <input type="checkbox" className="ios" checked={p.published} onChange={(e) => void toggle(p, e.target.checked)} />
+                      {p.published ? 'Visible' : 'Masquée'}
+                    </label>
+                    {confirm === p.id ? (
+                      <span className="confirm">
+                        Supprimer ?
+                        <button type="button" className="link small danger" onClick={() => void remove(p)}>Oui</button>
+                        <button type="button" className="link small" onClick={() => setConfirm(undefined)}>Non</button>
+                      </span>
+                    ) : (
+                      <button type="button" className="link small danger" onClick={() => setConfirm(p.id)}>Supprimer</button>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   )
 }

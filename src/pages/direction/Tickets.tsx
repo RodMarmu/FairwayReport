@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { categoryOf } from '../../data/demo'
 import { supabase } from '../../lib/supabase'
@@ -6,8 +6,15 @@ import type { DirectionContext } from './DirectionLayout'
 import { AlertsCard } from './AlertsCard'
 
 export type Status = 'nouveau' | 'pris_en_compte' | 'en_cours' | 'resolu'
+export const STATUSES: Status[] = ['nouveau', 'pris_en_compte', 'en_cours', 'resolu']
 export const STATUS_LABEL: Record<Status, string> = {
   nouveau: 'Nouveau', pris_en_compte: 'Pris en compte', en_cours: 'En cours', resolu: 'Résolu',
+}
+// Action proposée en un geste depuis la liste.
+const NEXT: Partial<Record<Status, { to: Status; label: string }>> = {
+  nouveau: { to: 'pris_en_compte', label: 'Prendre en compte' },
+  pris_en_compte: { to: 'en_cours', label: 'Passer en cours' },
+  en_cours: { to: 'resolu', label: 'Marquer résolu' },
 }
 export type Ticket = {
   id: string; hole: number; category: string; urgent: boolean; status: Status
@@ -15,19 +22,41 @@ export type Ticket = {
   public_note?: string | null
 }
 
-export function StatusSelect({ value, onChange }: { value: Status; onChange: (s: Status) => void }) {
+export const ago = (iso: string) => {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (m < 1) return 'à l\'instant'
+  if (m < 60) return `il y a ${m} min`
+  const h = Math.round(m / 60)
+  if (h < 24) return `il y a ${h} h`
+  const d = Math.round(h / 24)
+  if (d < 30) return `il y a ${d} j`
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+}
+
+// Étapes du traitement : un appui = changement de statut.
+export function StatusStepper({ value, onChange }: { value: Status; onChange: (s: Status) => void }) {
+  const idx = STATUSES.indexOf(value)
   return (
-    <select className={`status s-${value}`} value={value} onChange={(e) => onChange(e.target.value as Status)} aria-label="Statut">
-      {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-    </select>
+    <div className="stepper" role="radiogroup" aria-label="Statut">
+      {STATUSES.map((s, i) => (
+        <button key={s} type="button" role="radio" aria-checked={value === s}
+          className={`step ${i <= idx ? 'done' : ''} ${value === s ? 'on' : ''} s-${s}`}
+          onClick={() => { navigator.vibrate?.(10); onChange(s) }}>
+          <span className="dot" />{STATUS_LABEL[s]}
+        </button>
+      ))}
+    </div>
   )
 }
+
+type Filter = 'ouverts' | 'urgents' | 'resolus'
 
 export function Tickets() {
   const { tenant } = useOutletContext<DirectionContext>()
   const [tickets, setTickets] = useState<Ticket[] | null>(null)
   const [error, setError] = useState<string>()
-  const [filter, setFilter] = useState<'ouverts' | 'urgents' | 'resolus'>('ouverts')
+  const [filter, setFilter] = useState<Filter>('ouverts')
+  const [hole, setHole] = useState<number>()
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('tickets')
@@ -49,50 +78,92 @@ export function Tickets() {
   }, [tenant.id, load])
 
   const setStatus = async (id: string, status: Status) => {
+    navigator.vibrate?.(10)
     setTickets((ts) => ts?.map((t) => (t.id === id ? { ...t, status } : t)) ?? null)
     const { error } = await supabase.from('tickets').update({ status }).eq('id', id)
     if (error) { setError(error.message); void load() }
   }
 
-  const open = tickets?.filter((t) => t.status !== 'resolu') ?? []
-  const shown = filter === 'resolus' ? (tickets ?? []).filter((t) => t.status === 'resolu')
-    : filter === 'urgents' ? open.filter((t) => t.urgent) : open
+  const { open, groups } = useMemo(() => {
+    const all = tickets ?? []
+    const open = all.filter((t) => t.status !== 'resolu')
+    return { open, groups: { ouverts: open, urgents: open.filter((t) => t.urgent), resolus: all.filter((t) => t.status === 'resolu') } }
+  }, [tickets])
+  const holes = [...new Set(groups[filter].map((t) => t.hole))].sort((a, b) => a - b)
+  const shown = groups[filter].filter((t) => !hole || t.hole === hole)
+  const reports = open.reduce((n, t) => n + t.report_count, 0)
 
   return (
-    <>
+    <div className="dir-page">
       <AlertsCard tenantId={tenant.id} />
       {error && <p className="error">{error}</p>}
-      <div className="kpis">
-        <div className="card kpi"><div className="muted small">Tickets ouverts</div><strong>{open.length}</strong></div>
-        <div className="card kpi"><div className="muted small">Signalements</div><strong>{open.reduce((n, t) => n + t.report_count, 0)}</strong></div>
-        <div className="card kpi"><div className="muted small">Urgents</div><strong className="crit">{open.filter((t) => t.urgent).length}</strong></div>
-      </div>
-      <div className="chips" role="tablist">
+
+      <div className="seg" role="tablist" aria-label="Filtre">
         {(['ouverts', 'urgents', 'resolus'] as const).map((f) => (
-          <button key={f} role="tab" aria-selected={filter === f} className={`chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
+          <button key={f} type="button" role="tab" aria-selected={filter === f}
+            className={`seg-btn ${filter === f ? 'on' : ''} ${f === 'urgents' && groups.urgents.length ? 'has-urgent' : ''}`}
+            onClick={() => { setFilter(f); setHole(undefined) }}>
             {f === 'ouverts' ? 'Ouverts' : f === 'urgents' ? 'Urgents' : 'Résolus'}
+            <span className="seg-count">{tickets ? groups[f].length : '·'}</span>
           </button>
         ))}
       </div>
-      {tickets && shown.length === 0 && <p className="muted">Aucun ticket.</p>}
-      <ul className="list">
+      {filter === 'ouverts' && tickets && open.length > 0 && (
+        <p className="hint" style={{ margin: '2px 4px' }}>{reports} signalement{reports > 1 ? 's' : ''} de joueurs regroupés en {open.length} problème{open.length > 1 ? 's' : ''}.</p>
+      )}
+
+      {holes.length > 1 && (
+        <div className="quick" aria-label="Filtrer par trou">
+          <button type="button" className={!hole ? 'on' : ''} onClick={() => setHole(undefined)}>Tous les trous</button>
+          {holes.map((h) => (
+            <button key={h} type="button" className={hole === h ? 'on' : ''} onClick={() => setHole(hole === h ? undefined : h)}>Trou {h}</button>
+          ))}
+        </div>
+      )}
+
+      {tickets === null && !error && <p className="muted">Chargement…</p>}
+      {tickets && shown.length === 0 && (
+        <div className="empty">
+          <span>{filter === 'resolus' ? '📭' : '🎉'}</span>
+          {filter === 'resolus' ? 'Aucun problème résolu pour l\'instant.' : filter === 'urgents' ? 'Aucune urgence en cours.' : 'Rien à traiter : le parcours est au top !'}
+        </div>
+      )}
+
+      <ul className="tlist">
         {shown.map((t) => {
           const cat = categoryOf(t.category)
+          const next = NEXT[t.status]
           return (
-            <li key={t.id} className={`card ticket ${t.urgent ? 'urgent' : ''}`}>
-              <span className="ic">{cat?.icon}</span>
-              <Link to={`/direction/tickets/${t.id}`} className="grow plain">
-                <strong>Trou {t.hole} · {cat?.label ?? t.category}</strong>
-                {t.summary && <div className="small ai-summary">🤖 {t.summary}</div>}
-                {t.public_note && <div className="small public-msg">💬 {t.public_note}</div>}
-                <div className="muted small">Dernier signalement {new Date(t.last_reported_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</div>
+            <li key={t.id} className={`tcard s-${t.status} ${t.urgent ? 'urgent' : ''}`}>
+              <Link to={`/direction/tickets/${t.id}`} className="tcard-main">
+                <span className="tcard-ic">{cat?.icon ?? '📌'}</span>
+                <div className="grow">
+                  <div className="tcard-title">
+                    <strong>Trou {t.hole}</strong> · {cat?.label ?? t.category}
+                    {t.urgent && <span className="pill pill-crit">Urgent</span>}
+                  </div>
+                  {t.summary && <div className="tcard-sum">{t.summary}</div>}
+                  {t.public_note && <div className="small public-msg">💬 {t.public_note}</div>}
+                  <div className="tcard-meta">
+                    <span className={`sbadge s-${t.status}`}>{STATUS_LABEL[t.status]}</span>
+                    <span>👤 {t.report_count}</span>
+                    <span>{ago(t.last_reported_at)}</span>
+                  </div>
+                </div>
+                <span className="chev" aria-hidden>›</span>
               </Link>
-              <span className="count" title="Nombre de joueurs ayant signalé">×{t.report_count}</span>
-              <StatusSelect value={t.status} onChange={(s) => void setStatus(t.id, s)} />
+              {next && (
+                <button type="button" className="tcard-next" onClick={() => void setStatus(t.id, next.to)}>
+                  {next.to === 'resolu' ? '✓ ' : ''}{next.label}
+                </button>
+              )}
+              {t.status === 'resolu' && (
+                <button type="button" className="tcard-next ghost" onClick={() => void setStatus(t.id, 'en_cours')}>Rouvrir</button>
+              )}
             </li>
           )
         })}
       </ul>
-    </>
+    </div>
   )
 }
