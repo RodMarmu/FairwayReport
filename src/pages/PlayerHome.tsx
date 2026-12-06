@@ -104,7 +104,7 @@ export function PlayerHome() {
           <span className={`pill ${course.cls}`}>{course.label}</span>
           {tenant?.course_message && <p className="small">{tenant.course_message}</p>}
         </div>
-        <Link to="/signaler" className="btn">Signaler une anomalie</Link>
+        <Link to="/signaler" className="btn pulse">Signaler une anomalie</Link>
         {conditions.length > 0 && (
           <div className="conditions">
             {conditions.map((c) => (

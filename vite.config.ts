@@ -20,7 +20,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#f1f7f3',
-        theme_color: '#1b5e3f',
+        theme_color: '#12432c',
         categories: ['sports', 'productivity'],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },

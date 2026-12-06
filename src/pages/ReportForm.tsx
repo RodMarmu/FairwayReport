@@ -157,7 +157,7 @@ export function ReportForm() {
       <textarea id="desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
         placeholder="Ex. : sable manquant côté gauche du bunker" />
 
-      <button className="btn block" disabled={!category}>
+      <button className="btn block pulse" disabled={!category}>
         {online ? 'Envoyer' : 'Enregistrer (envoi au retour du réseau)'}
       </button>
     </form>
