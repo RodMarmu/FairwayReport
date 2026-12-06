@@ -171,3 +171,4 @@ p { margin: 4px 0; }
 .alerts.on { background: #e9f8e9; border-color: var(--good); }
 .golf-switch { width: 100%; margin-bottom: 8px; border: 1px solid var(--grid); border-radius: 10px; padding: 9px; font: inherit; font-weight: 700; background: #fff; }
 .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.golf-item mark { background: #fff1a8; color: inherit; border-radius: 2px; padding: 0 1px; }

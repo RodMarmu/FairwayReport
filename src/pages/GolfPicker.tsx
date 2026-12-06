@@ -4,6 +4,24 @@ import { findGolfs, fmtKm, geoSupported, getPosition, nearby, type Coords, type 
 import { selectTenant, useTenant } from '../lib/useTenant'
 import { useOnline } from '../lib/useOnline'
 
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// Met en gras les mots tapés dans le nom ou la ville.
+function Highlight({ text, query }: { text: string; query: string }) {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  if (!words.length || !text) return <>{text}</>
+  const f = fold(text)
+  const mark = new Array<boolean>(text.length).fill(false)
+  for (const w of words) for (let i = f.indexOf(w); i >= 0; i = f.indexOf(w, i + 1)) mark.fill(true, i, i + w.length)
+  const parts: { t: string; on: boolean }[] = []
+  for (let i = 0; i < text.length; i++) {
+    const last = parts[parts.length - 1]
+    if (last && last.on === mark[i]) last.t += text[i]
+    else parts.push({ t: text[i], on: mark[i] })
+  }
+  return <>{parts.map((p, i) => (p.on ? <mark key={i}>{p.t}</mark> : <span key={i}>{p.t}</span>))}</>
+}
+
 type Geo = { state: 'locating' } | { state: 'ok'; pos: Coords } | { state: 'error'; message: string }
 
 // Choix du golf : on part de la position du joueur. Un seul golf à proximité → choisi d'office
@@ -31,16 +49,21 @@ export function GolfPicker() {
   useEffect(() => { if (geoSupported()) locate() }, [])
 
   const pos = geo.state === 'ok' ? geo.pos : null
+  // Résultats au fil de la frappe ; la liste s'affiche tout de suite, puis se trie par distance
+  // dès que la position arrive.
+  const [searching, setSearching] = useState(false)
   useEffect(() => {
-    if (geo.state === 'locating' || !online) return
+    if (!online) return
     let alive = true
+    setSearching(true)
     const t = setTimeout(() => {
-      findGolfs(pos, query, 10)
+      findGolfs(pos, query, query ? 8 : 10)
         .then((h) => { if (alive) { setHits(h); setError(undefined) } })
-        .catch((e: Error) => { if (alive) setError(e.message) })
-    }, query ? 300 : 0)
+        .catch(() => { if (alive) setError('Recherche indisponible pour le moment. Réessayez dans un instant.') })
+        .finally(() => { if (alive) setSearching(false) })
+    }, query ? 150 : 0)
     return () => { alive = false; clearTimeout(t) }
-  }, [geo.state, pos, query, online])
+  }, [pos, query, online])
 
   const choose = async (slug: string) => {
     setChoosing(slug)
@@ -53,7 +76,7 @@ export function GolfPicker() {
     }
   }
 
-  const close = hits && !query ? nearby(hits) : []
+  const close = hits && !query && pos ? nearby(hits) : []
   // Premier lancement, un seul golf autour du joueur : pas besoin de lui demander.
   useEffect(() => {
     if (firstLaunch.current && !autoDone.current && close.length === 1) {
@@ -67,10 +90,10 @@ export function GolfPicker() {
   }
 
   const list = query ? hits ?? [] : close.length > 1 ? close : hits ?? []
-  const title = query ? 'Résultats'
+  const title = query ? 'Suggestions'
     : close.length > 1 ? 'Plusieurs golfs autour de vous : lequel ?'
     : close.length === 1 ? 'Vous êtes ici'
-    : pos ? 'Golfs les plus proches' : 'Golfs'
+    : pos ? 'Golfs les plus proches' : 'Golfs disponibles'
 
   return (
     <div className="golf-picker">
@@ -79,21 +102,24 @@ export function GolfPicker() {
       {geo.state === 'error' && geo.message && <p className="muted small">{geo.message}</p>}
 
       <input type="search" placeholder="🔎 Nom du golf ou ville" value={query} onChange={(e) => setQuery(e.target.value)}
-        aria-label="Rechercher un golf" />
+        aria-label="Rechercher un golf" autoComplete="off" enterKeyHint="search" autoFocus={geo.state === 'error'} />
 
-      {geo.state !== 'locating' && (
+      {pos && !query && hits && close.length === 0 && (
+        <p className="muted small">Aucun golf FairwayReport à moins de 3 km de vous. Choisissez dans la liste ou cherchez par nom.</p>
+      )}
+      {(
         <>
-          <h3 className="section">{title}</h3>
+          <h3 className="section">{title}{searching && <span className="muted small"> …</span>}</h3>
           {error && <p className="error">{error}</p>}
-          {hits && list.length === 0 && <p className="muted">Aucun golf trouvé.</p>}
+          {hits && !searching && list.length === 0 && <p className="muted">Aucun golf ne correspond à « {query} ».</p>}
           <ul className="golf-list">
             {list.map((g) => (
               <li key={g.id}>
                 <button className={`golf-item ${tenant?.slug === g.slug ? 'on' : ''}`} disabled={!!choosing}
                   onClick={() => void choose(g.slug)}>
                   <span className="grow">
-                    <strong>{g.name}</strong>
-                    <span className="small muted">{[g.city, fmtKm(g.distance_km)].filter(Boolean).join(' · ')}</span>
+                    <strong><Highlight text={g.name} query={query} /></strong>
+                    <span className="small muted"><Highlight text={g.city} query={query} />{g.city && g.distance_km !== null ? ' · ' : ''}{fmtKm(g.distance_km)}</span>
                   </span>
                   <span aria-hidden>{choosing === g.slug ? '…' : tenant?.slug === g.slug ? '✓' : '›'}</span>
                 </button>
