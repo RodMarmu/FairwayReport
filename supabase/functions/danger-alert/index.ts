@@ -4,6 +4,8 @@
 //        Les clés sont créées automatiquement au premier appel et gardées dans la table push_vapid.
 // POST { report_id } ou { ticket_id } → si le ticket est urgent et pas encore signalé, envoie une
 //        notification push à tous les membres du golf abonnés. Un ticket n'est alerté qu'une fois.
+// POST { resolved_ticket_id } → si le ticket est résolu, prévient une fois les joueurs qui l'avaient signalé
+//        et ont activé les notifications (« C'est réparé ! »).
 //
 // Aucun secret à configurer : SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase.
 
@@ -68,8 +70,9 @@ Deno.serve(async (req) => {
   }
   if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405)
 
-  let body: { report_id?: string; ticket_id?: string }
+  let body: { report_id?: string; ticket_id?: string; resolved_ticket_id?: string }
   try { body = await req.json() } catch { return json({ error: 'JSON invalide' }, 400) }
+  if (body.resolved_ticket_id) return notifyResolved(body.resolved_ticket_id)
 
   let ticketId = body.ticket_id
   if (!ticketId && body.report_id && UUID.test(body.report_id)) {
@@ -115,3 +118,46 @@ Deno.serve(async (req) => {
   if (gone.length) await db.from('push_subscriptions').delete().in('id', gone)
   return json({ status: 'ok', sent, removed: gone.length })
 })
+
+type Sub = { id: string; endpoint: string; p256dh: string; auth: string }
+
+async function send(subs: Sub[], message: string, opts: { urgent: boolean; topic: string }, table: string) {
+  const { keys } = await getVapid()
+  const app = await webpush.ApplicationServer.new({ contactInformation: APP_URL, vapidKeys: keys })
+  let sent = 0
+  const gone: string[] = []
+  await Promise.all(subs.map(async (s) => {
+    try {
+      await app.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } })
+        .pushTextMessage(message, { urgency: opts.urgent ? webpush.Urgency.High : webpush.Urgency.Normal, ttl: 24 * 3600, topic: opts.topic })
+      sent++
+    } catch (e) {
+      if (e instanceof webpush.PushMessageError && e.isGone()) gone.push(s.id)
+      else console.error('push', s.endpoint.slice(0, 40), e)
+    }
+  }))
+  if (gone.length) await db.from(table).delete().in('id', gone)
+  return { sent, removed: gone.length }
+}
+
+// « C'est réparé ! » : prévient les joueurs qui avaient signalé ce problème.
+async function notifyResolved(ticketId: string) {
+  if (!UUID.test(ticketId)) return json({ status: 'ignore', reason: 'Ticket introuvable' })
+  const { data, error } = await db.rpc('claim_resolved', { p_ticket: ticketId })
+  if (error) return json({ error: error.message }, 500)
+  const rows = (data ?? []) as (Sub & { sub_id: string; hole: number; category: string; golf: string; tenant_id: string })[]
+  if (!rows.length) return json({ status: 'ok', sent: 0, reason: 'Pas résolu, déjà prévenu ou aucun joueur abonné' })
+  const t = rows[0]
+  const { data: golf } = await db.from('tenants').select('categories').eq('id', t.tenant_id).maybeSingle()
+  const own = (golf?.categories as { id: string; label: string }[] | null)?.find((c) => c.id === t.category)
+  const label = own?.label ?? CATEGORY_LABEL[t.category] ?? t.category
+  const message = JSON.stringify({
+    title: `✅ C'est réparé ! Trou ${t.hole} – ${t.golf}`,
+    body: `${label} : la direction a traité le problème grâce à ton signalement. Merci !`,
+    url: '/',
+    tag: `resolu-${ticketId}`,
+    calm: true,
+  })
+  const r = await send(rows.map((x) => ({ ...x, id: x.sub_id })), message, { urgent: false, topic: `r${ticketId.replaceAll('-', '').slice(0, 30)}` }, 'player_push')
+  return json({ status: 'ok', ...r })
+}

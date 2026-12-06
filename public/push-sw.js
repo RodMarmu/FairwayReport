@@ -1,5 +1,5 @@
-// Chargé par le service worker de l'appli : affiche les alertes danger reçues par notification push
-// et ouvre le ticket concerné quand on touche la notification.
+// Chargé par le service worker de l'appli : affiche les notifications push (alertes danger pour la direction,
+// « c'est réparé » pour les joueurs) et ouvre la bonne page quand on touche la notification.
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data && event.data.text() } }
@@ -9,8 +9,9 @@ self.addEventListener('push', (event) => {
     badge: '/pwa-64x64.png',
     tag: data.tag,
     renotify: true,
-    requireInteraction: true,
-    vibrate: [300, 100, 300, 100, 300],
+    // Les alertes danger restent affichées et vibrent fort ; les bonnes nouvelles sont discrètes.
+    requireInteraction: data.calm ? false : true,
+    vibrate: data.calm ? [80] : [300, 100, 300, 100, 300],
     data: { url: data.url || '/direction' },
   }))
 })

@@ -1,6 +1,7 @@
 // Alertes danger sur le téléphone de la direction (notifications push Web).
 // Sur iPhone, il faut d'abord installer l'appli sur l'écran d'accueil (iOS 16.4+).
 import { supabase } from './supabase'
+import { playerToken } from './player'
 
 export type PushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on'
 
@@ -56,4 +57,45 @@ export async function disablePush(tenantId: string): Promise<PushState> {
     if (!count) await sub.unsubscribe()
   }
   return 'off'
+}
+
+// ---------- Joueurs : notification « C'est réparé ! » ----------
+// Pas de compte joueur : l'abonnement est rattaché au jeton du téléphone, via des fonctions SQL dédiées.
+
+async function subscription(create: boolean) {
+  const reg = (await registration()) ?? (create ? await navigator.serviceWorker.ready : null)
+  if (!reg) return null
+  let sub = await reg.pushManager.getSubscription()
+  if (!sub && create) {
+    const { data, error } = await supabase.functions.invoke('danger-alert', { method: 'GET' })
+    if (error || !data?.public_key) throw new Error('Service de notification indisponible')
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(data.public_key) })
+  }
+  return sub
+}
+
+export async function playerPushState(slug: string): Promise<PushState> {
+  if (!('PushManager' in window) || !('Notification' in window)) return isIos() && !isStandalone() ? 'ios-install' : 'unsupported'
+  if (Notification.permission === 'denied') return 'denied'
+  const sub = await subscription(false)
+  if (!sub) return 'off'
+  const { data } = await supabase.rpc('player_push_get', { p_tenant_slug: slug, p_player_token: playerToken, p_endpoint: sub.endpoint })
+  return data ? 'on' : 'off'
+}
+
+export async function setPlayerPush(slug: string, on: boolean): Promise<PushState> {
+  if (on && await Notification.requestPermission() !== 'granted') return 'denied'
+  const sub = await subscription(on)
+  if (!sub) return 'off'
+  const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
+  const { error } = await supabase.rpc('player_push_set', {
+    p_tenant_slug: slug, p_player_token: playerToken, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_on: on,
+  })
+  if (error) throw error
+  return on ? 'on' : 'off'
+}
+
+/** Côté direction : prévient les joueurs quand un ticket passe en Résolu (une seule fois par ticket). */
+export function notifyResolved(ticketId: string) {
+  void supabase.functions.invoke('danger-alert', { body: { resolved_ticket_id: ticketId } }).catch(() => {})
 }

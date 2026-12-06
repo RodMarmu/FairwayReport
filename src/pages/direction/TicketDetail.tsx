@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { categoryOf } from '../../data/demo'
 import { fmtDate } from '../../lib/posts'
 import { supabase } from '../../lib/supabase'
+import { notifyResolved } from '../../lib/push'
 import type { DirectionContext } from './DirectionLayout'
 import { ago, STATUS_LABEL, StatusStepper, type Status, type Ticket } from './Tickets'
 
@@ -78,7 +79,7 @@ export function TicketDetail() {
     setTicket({ ...ticket, status })
     flash('saving')
     const { error } = await supabase.from('tickets').update({ status }).eq('id', ticket.id)
-    if (error) { setError(error.message); flash('error') } else flash('saved')
+    if (error) { setError(error.message); flash('error') } else { flash('saved'); if (status === 'resolu') notifyResolved(ticket.id) }
     void load()
   }
   // Message public : enregistré au choix d'une réponse rapide ou en quittant le champ.

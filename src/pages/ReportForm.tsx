@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { categoriesOf, categoryOf } from '../lib/categories'
 import { supabase } from '../lib/supabase'
 import { Camera } from './Camera'
@@ -25,7 +25,12 @@ export function ReportForm() {
   const online = useOnline()
   const tenant = useTenant()
   const navigate = useNavigate()
-  const [hole, setHole] = useState(1)
+  const [params] = useSearchParams()
+  const fromQr = params.get('qr') === '1'
+  const [hole, setHole] = useState(() => {
+    const n = Number(params.get('trou'))
+    return n >= 1 && n <= (tenant?.holes ?? 18) ? n : 1
+  })
   const [category, setCategory] = useState<string | null>(null)
   const [description, setDescription] = useState('')
   const [photo, setPhoto] = useState<string>()
@@ -67,6 +72,7 @@ export function ReportForm() {
           <option key={i + 1} value={i + 1}>Trou {i + 1}</option>
         ))}
       </select>
+      {fromQr && <p className="hint qr-hint">📍 Trou rempli grâce au QR code du départ.</p>}
 
       {known.length > 0 && (
         <div className="card known">

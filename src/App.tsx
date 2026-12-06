@@ -12,6 +12,8 @@ import { ClubAdmin } from './pages/direction/ClubAdmin'
 import { GolfSettings } from './pages/direction/GolfSettings'
 import { Stats } from './pages/direction/Stats'
 import { GolfPicker } from './pages/GolfPicker'
+import { QrEntry } from './pages/QrEntry'
+import { QrPosters } from './pages/direction/QrPosters'
 
 // Les pages joueur ont besoin d'un golf : sinon, on commence par le choisir.
 function NeedGolf({ children }: { children: React.ReactElement }) {
@@ -34,6 +36,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<NeedGolf><PlayerHome /></NeedGolf>} />
           <Route path="/golf" element={<GolfPicker />} />
+          <Route path="/t/:slug/:hole?" element={<QrEntry />} />
           <Route path="/signaler" element={<NeedGolf><ReportForm /></NeedGolf>} />
           <Route path="/club" element={<NeedGolf><ClubNews /></NeedGolf>} />
           <Route path="/jeu" element={<NeedGolf><Game /></NeedGolf>} />
@@ -43,6 +46,7 @@ export default function App() {
             <Route path="club" element={<ClubAdmin />} />
             <Route path="golf" element={<GolfSettings />} />
             <Route path="stats" element={<Stats />} />
+            <Route path="qr" element={<QrPosters />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

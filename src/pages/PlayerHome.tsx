@@ -10,6 +10,7 @@ import { NearbyGolfBanner } from './NearbyGolfBanner'
 import { InactiveGolf } from './InactiveGolf'
 import { CourseBoard } from './CourseBoard'
 import { HoursCard } from './HoursCard'
+import { ResolvedPush } from './ResolvedPush'
 import { CONDITIONS, isGood } from '../data/conditions'
 
 const COURSE = {
@@ -62,6 +63,7 @@ export function PlayerHome() {
             <div className="small">{thanks === 'hors-ligne'
               ? 'Ton signalement partira dès que tu retrouveras du réseau.'
               : 'La direction est prévenue. Tu seras informé quand ce sera réglé.'}</div>
+            {tenant && <ResolvedPush slug={tenant.slug} inline />}
           </div>
           <button className="link small" onClick={() => setParams({})}>OK</button>
         </div>
@@ -133,6 +135,7 @@ export function PlayerHome() {
 
       <h2>Mes signalements</h2>
       {pending > 0 && <p className="muted small">{pending} en attente d'envoi</p>}
+      {tenant && reports.length > 0 && !thanks && <ResolvedPush slug={tenant.slug} />}
       {reports.length === 0 ? (
         <p className="muted">Aucun signalement pour l'instant.</p>
       ) : (

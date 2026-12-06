@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { categoryOf } from '../../data/demo'
 import { supabase } from '../../lib/supabase'
+import { notifyResolved } from '../../lib/push'
 import type { DirectionContext } from './DirectionLayout'
 import { AlertsCard } from './AlertsCard'
 
@@ -82,6 +83,7 @@ export function Tickets() {
     setTickets((ts) => ts?.map((t) => (t.id === id ? { ...t, status } : t)) ?? null)
     const { error } = await supabase.from('tickets').update({ status }).eq('id', id)
     if (error) { setError(error.message); void load() }
+    else if (status === 'resolu') notifyResolved(id)
   }
 
   const { open, groups } = useMemo(() => {

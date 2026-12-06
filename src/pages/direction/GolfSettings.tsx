@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { getPosition } from '../../lib/geo'
 import { CONDITIONS, isGood, type Conditions } from '../../data/conditions'
@@ -167,6 +167,12 @@ export function GolfSettings() {
         </div>
         <CategoriesEditor value={cats} onChange={(c) => { setCats(c); patch({ categories: c }, 800) }} />
       </section>
+
+      <Link to="/direction/qr" className="panel link-panel">
+        <span className="tcard-ic">🔳</span>
+        <span className="grow"><strong>QR codes des départs</strong><span className="muted small">Affiches à imprimer : le joueur scanne et signale le bon trou</span></span>
+        <span className="chev" aria-hidden>›</span>
+      </Link>
 
       <details className="panel fold">
         <summary>
