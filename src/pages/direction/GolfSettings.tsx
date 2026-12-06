@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { getPosition } from '../../lib/geo'
-import { TENANT_COLUMNS, type CourseStatus, type Tenant } from '../../lib/useTenant'
+import { tenantColumns, type CourseStatus, type Tenant } from '../../lib/useTenant'
 import type { DirectionContext } from './DirectionLayout'
 
 const STATUS: Record<CourseStatus, string> = { ouvert: '🟢 Ouvert', partiel: '🟠 Partiellement ouvert', ferme: '🔴 Fermé' }
@@ -42,10 +42,10 @@ export function GolfSettings() {
         name: d.name.trim(), holes: d.holes, course_status: d.course_status, course_message: d.course_message.trim(),
         city: d.city.trim(), lat: num(d.lat), lng: num(d.lng),
       })
-      .eq('id', tenant.id).select(TENANT_COLUMNS).single()
+      .eq('id', tenant.id).select(tenantColumns()).single()
     setSaving(false)
     if (error) setMsg({ ok: false, text: error.message })
-    else { updateTenant(data as Tenant); setMsg({ ok: true, text: 'Enregistré. Les joueurs voient la mise à jour.' }) }
+    else { updateTenant(data as unknown as Tenant); setMsg({ ok: true, text: 'Enregistré. Les joueurs voient la mise à jour.' }) }
   }
 
   return (

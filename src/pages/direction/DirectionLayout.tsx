@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../../lib/useSession'
-import { setTenant, TENANT_COLUMNS, useTenant, type Tenant } from '../../lib/useTenant'
+import { isMissingColumn, setTenant, tenantColumns, useTenant, type Tenant } from '../../lib/useTenant'
 
 export type DirectionContext = {
   tenant: Tenant; role: 'direction' | 'staff'; userId: string
@@ -48,7 +48,8 @@ export function DirectionLayout() {
   useEffect(() => {
     if (!session) return
     let alive = true
-    supabase.from('tenant_members').select(`role, tenants(${TENANT_COLUMNS})`).eq('user_id', session.user.id)
+    const load = () => supabase.from('tenant_members').select(`role, tenants(${tenantColumns()})`).eq('user_id', session.user.id)
+    load().then((r) => (isMissingColumn(r.error) ? load() : r))
       .then(({ data }) => {
         if (!alive) return
         const rows = (data ?? []) as unknown as { role: Membership['role']; tenants: Tenant | null }[]

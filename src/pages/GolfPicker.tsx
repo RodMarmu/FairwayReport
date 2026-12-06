@@ -119,7 +119,7 @@ export function GolfPicker() {
                   onClick={() => void choose(g.slug)}>
                   <span className="grow">
                     <strong><Highlight text={g.name} query={query} /></strong>
-                    {!g.active && <span className="tag-soon">Pas encore sur FairwayReport</span>}
+                    {g.active === false && <span className="tag-soon">Pas encore sur FairwayReport</span>}
                     <span className="small muted"><Highlight text={g.city} query={query} />{g.city && g.distance_km !== null ? ' · ' : ''}{fmtKm(g.distance_km)}</span>
                   </span>
                   <span aria-hidden>{choosing === g.slug ? '…' : tenant?.slug === g.slug ? '✓' : '›'}</span>
