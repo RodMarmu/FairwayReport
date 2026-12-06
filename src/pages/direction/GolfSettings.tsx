@@ -5,6 +5,8 @@ import { getPosition } from '../../lib/geo'
 import { CONDITIONS, isGood, type Conditions } from '../../data/conditions'
 import { tenantColumns, type CourseStatus, type Tenant } from '../../lib/useTenant'
 import type { DirectionContext } from './DirectionLayout'
+import { HoursEditor } from './HoursEditor'
+import type { OpeningHours } from '../../data/hours'
 
 const STATUS: { id: CourseStatus; label: string; icon: string }[] = [
   { id: 'ouvert', label: 'Ouvert', icon: '🟢' },
@@ -26,6 +28,7 @@ export function GolfSettings() {
   const [cond, setCond] = useState<Conditions>(tenant.course_conditions ?? {})
   const [info, setInfo] = useState({ name: tenant.name, city: tenant.city ?? '', holes: tenant.holes })
   const [pos, setPos] = useState({ lat: tenant.lat, lng: tenant.lng })
+  const [hours, setHours] = useState<OpeningHours>(tenant.opening_hours ?? {})
   const [save, setSave] = useState<Save>('idle')
   const [error, setError] = useState<string>()
   const [locating, setLocating] = useState(false)
@@ -141,6 +144,13 @@ export function GolfSettings() {
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Horaires d'ouverture</h2>
+        </div>
+        <HoursEditor value={hours} onChange={(h) => { setHours(h); patch({ opening_hours: h }, 800) }} />
       </section>
 
       <details className="panel fold">

@@ -57,7 +57,12 @@ export function DirectionLayout() {
     if (!session) return
     let alive = true
     const load = () => supabase.from('tenant_members').select(`role, tenants(${tenantColumns()})`).eq('user_id', session.user.id)
-    load().then((r) => (isMissingColumn(r.error) ? load() : r))
+    const retry = async () => {
+      let r = await load()
+      for (let i = 0; i < 3 && isMissingColumn(r.error); i++) r = await load()
+      return r
+    }
+    retry()
       .then(({ data }) => {
         if (!alive) return
         const rows = (data ?? []) as unknown as { role: Membership['role']; tenants: Tenant | null }[]

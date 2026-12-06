@@ -291,3 +291,37 @@ p { margin: 4px 0; }
 .fold input.full { width: 100%; border: 0; background: #f5f4f0; border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 16px; }
 .fold input.full:focus { outline: 2px solid var(--brand); background: #fff; }
 .pos-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- Horaires ---------- */
+.fac-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.fac-tabs::-webkit-scrollbar { display: none; }
+.fac-tabs button, .fac-add button { flex: 0 0 auto; border: 1px solid var(--grid); background: #fff; border-radius: 20px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.fac-tabs button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.fac-tabs button.add { border-style: dashed; color: var(--brand); }
+.fac-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 10px; background: #f5f4f0; border-radius: 12px; }
+.days { list-style: none; padding: 0; margin: 10px 0 6px; }
+.days li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0efea; }
+.days li:last-child { border-bottom: 0; }
+.days .day { width: 34px; font-weight: 700; font-size: 13px; color: var(--text-2); flex-shrink: 0; }
+.days li.closed .day { color: var(--muted); }
+.days .slots { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.days .slot { display: flex; align-items: center; gap: 4px; }
+.days .slot select.time { border: 0; background: #f5f4f0; border-radius: 8px; padding: 7px 6px; font: inherit; font-size: 15px; font-weight: 600; appearance: none; -webkit-appearance: none; text-align: center; min-width: 64px; }
+.days .slot .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 4px; }
+.closed-label { font-size: 13px; color: #b3261e; font-weight: 600; }
+.day-actions { display: flex; gap: 2px; flex-shrink: 0; }
+.day-actions button { border: 0; background: #f0efea; border-radius: 8px; width: 30px; height: 30px; cursor: pointer; font-size: 14px; color: var(--text-2); }
+
+/* Horaires côté joueur */
+.hours-card summary { list-style: none; cursor: pointer; }
+.hours-card summary::-webkit-details-marker { display: none; }
+.hours-today { display: flex; flex-direction: column; gap: 6px; }
+.hours-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.hours-row .when { color: var(--text-2); font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dot.open { background: #2e9e5b; } .dot.closed { background: #c9352b; }
+.hours-week { margin-top: 10px; border-top: 1px solid var(--grid); padding-top: 8px; display: flex; flex-direction: column; gap: 10px; }
+.hours-week table { width: 100%; font-size: 13px; border-collapse: collapse; }
+.hours-week td { padding: 2px 0; }
+.hours-week td:first-child { color: var(--muted); width: 40px; }
+.hours-week tr.today td { font-weight: 700; color: var(--text); }

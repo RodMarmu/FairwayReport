@@ -9,6 +9,7 @@ import { useTenant } from '../lib/useTenant'
 import { NearbyGolfBanner } from './NearbyGolfBanner'
 import { InactiveGolf } from './InactiveGolf'
 import { CourseBoard } from './CourseBoard'
+import { HoursCard } from './HoursCard'
 import { CONDITIONS, isGood } from '../data/conditions'
 
 const COURSE = {
@@ -107,6 +108,8 @@ export function PlayerHome() {
           </div>
         )}
       </div>
+
+      {tenant?.opening_hours && <HoursCard hours={tenant.opening_hours} />}
 
       {closures.map((c) => (
         <div key={c.id} className="card row closure">

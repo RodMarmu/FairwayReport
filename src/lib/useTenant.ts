@@ -10,23 +10,26 @@ export type Tenant = {
   active: boolean
   /** Conditions du jour en oui / non (voir src/data/conditions.ts). */
   course_conditions: Record<string, boolean>
+  /** Horaires par installation (voir src/data/hours.ts). */
+  opening_hours: Record<string, Record<string, [string, string][]>>
 }
-export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active, course_conditions'
-// Tant que le script SQL de l'annuaire n'est pas appliqué, la colonne active n'existe pas encore.
-const TENANT_COLUMNS_OLD: string = 'id, slug, name, holes, course_status, course_message, city, lat, lng'
-let hasActive = true
-/** Colonnes de tenants à lire (sans « active » si la base n'est pas encore à jour). */
-export const tenantColumns = (): string => (hasActive ? TENANT_COLUMNS : TENANT_COLUMNS_OLD)
-export function isMissingColumn(e: { code?: string } | null) {
+export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active, course_conditions, opening_hours'
+// Colonnes récentes : si un script SQL n'est pas encore appliqué, on lit sans elles.
+const OPTIONAL = ['active', 'course_conditions', 'opening_hours']
+let missing = new Set<string>()
+/** Colonnes de tenants à lire (sans celles qui n'existent pas encore en base). */
+export const tenantColumns = (): string => TENANT_COLUMNS.split(', ').filter((c) => !missing.has(c)).join(', ')
+export function isMissingColumn(e: { code?: string; message?: string } | null) {
   if (e?.code !== '42703') return false
-  hasActive = false
+  const col = OPTIONAL.find((c) => e.message?.includes(c) && !missing.has(c))
+  missing = new Set([...missing, ...(col ? [col] : OPTIONAL)])
   return true
 }
 
 async function fetchTenant(slug: string): Promise<{ data: Tenant | null; error: { code?: string; message: string } | null }> {
   const get = () => supabase.from('tenants').select(tenantColumns()).eq('slug', slug).maybeSingle()
   let r = await get()
-  if (isMissingColumn(r.error)) r = await get()
+  for (let i = 0; i < 3 && isMissingColumn(r.error); i++) r = await get()
   return { data: r.data as unknown as Tenant | null, error: r.error }
 }
 
@@ -39,7 +42,7 @@ let current: Tenant | null = (() => {
 const listeners = new Set<() => void>()
 
 export function setTenant(t: Tenant) {
-  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true, course_conditions: t.course_conditions ?? {} }
+  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true, course_conditions: t.course_conditions ?? {}, opening_hours: t.opening_hours ?? {} }
   localStorage.setItem(KEY, JSON.stringify(current))
   listeners.forEach((l) => l())
 }
