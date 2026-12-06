@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { BADGES, fetchLeaderboard, levelOf, POINTS, setPseudo, useProfile, type Rank } from '../lib/player'
 import { useOnline } from '../lib/useOnline'
+import { useTenant } from '../lib/useTenant'
 
 export function Game() {
   const online = useOnline()
   const { profile, reload } = useProfile()
+  const slug = useTenant()?.slug
   const [period, setPeriod] = useState<'mois' | 'tout'>('mois')
   const [board, setBoard] = useState<Rank[] | null>(null)
   const [editing, setEditing] = useState(false)
@@ -15,7 +17,7 @@ export function Game() {
     let alive = true
     fetchLeaderboard(period).then((b) => { if (alive) setBoard(b) }).catch(() => { if (alive) setBoard([]) })
     return () => { alive = false }
-  }, [period, profile?.pseudo])
+  }, [period, profile?.pseudo, slug])
 
   if (!profile) return <p className="muted">{online ? 'Chargement…' : 'Le classement sera disponible quand tu retrouveras du réseau.'}</p>
 

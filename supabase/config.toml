@@ -5,3 +5,8 @@ project_id = "depmqzvbfrfgkbbievvn"
 # Appelée par l'appli des joueurs, qui n'ont pas de compte : pas de vérification de JWT.
 # La fonction se protège elle-même (signalement unique, déjà traité ou de moins de 24 h).
 verify_jwt = false
+
+[functions.danger-alert]
+# Appelée par l'appli des joueurs (sans compte) et par ai-dedup. Un ticket n'est alerté qu'une fois
+# (claim_alert), et seulement s'il est urgent, non résolu et que son signalement a moins d'une heure.
+verify_jwt = false

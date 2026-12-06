@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, TENANT_SLUG } from './supabase'
+import { supabase } from './supabase'
+import { currentSlug, useTenant } from './useTenant'
 
 // Jeton secret du téléphone : identifie le joueur sans compte. Ne jamais l'afficher.
 const TOKEN_KEY = 'fr.player.token'
@@ -43,23 +44,26 @@ export const BADGES: Badge[] = [
 
 export function useProfile() {
   const [profile, setProfile] = useState<Profile | null>(null)
+  const slug = useTenant()?.slug
   const load = useCallback(async () => {
-    const { data } = await supabase.rpc('player_profile', { p_tenant_slug: TENANT_SLUG, p_player_token: playerToken })
+    if (!slug) return
+    const { data } = await supabase.rpc('player_profile', { p_tenant_slug: currentSlug(), p_player_token: playerToken })
     const row = (data as Profile[] | null)?.[0]
+    if (slug !== currentSlug()) return
     setProfile(row ?? { pseudo: '', points: 0, rank: null, players: 0, reports: 0, first_finds: 0, resolved: 0, with_photo: 0, dangers: 0, month_points: 0 })
-  }, [])
-  useEffect(() => { void load() }, [load])
+  }, [slug])
+  useEffect(() => { setProfile(null); void load() }, [load])
   return { profile, reload: load }
 }
 
 export async function fetchLeaderboard(period: 'mois' | 'tout'): Promise<Rank[]> {
-  const { data, error } = await supabase.rpc('leaderboard', { p_tenant_slug: TENANT_SLUG, p_period: period, p_player_token: playerToken })
+  const { data, error } = await supabase.rpc('leaderboard', { p_tenant_slug: currentSlug(), p_period: period, p_player_token: playerToken })
   if (error) throw error
   return data as Rank[]
 }
 
 export async function setPseudo(pseudo: string): Promise<string> {
-  const { data, error } = await supabase.rpc('set_pseudo', { p_tenant_slug: TENANT_SLUG, p_player_token: playerToken, p_pseudo: pseudo })
+  const { data, error } = await supabase.rpc('set_pseudo', { p_tenant_slug: currentSlug(), p_player_token: playerToken, p_pseudo: pseudo })
   if (error) throw error
   return data as string
 }

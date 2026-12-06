@@ -1,0 +1,31 @@
+// Chargé par le service worker de l'appli : affiche les alertes danger reçues par notification push
+// et ouvre le ticket concerné quand on touche la notification.
+self.addEventListener('push', (event) => {
+  let data = {}
+  try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data && event.data.text() } }
+  event.waitUntil(self.registration.showNotification(data.title || '🚨 FairwayReport', {
+    body: data.body || 'Nouveau danger signalé sur le parcours',
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-64x64.png',
+    tag: data.tag,
+    renotify: true,
+    requireInteraction: true,
+    vibrate: [300, 100, 300, 100, 300],
+    data: { url: data.url || '/direction' },
+  }))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url || '/direction', self.location.origin).href
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const w of wins) {
+      if (new URL(w.url).origin === self.location.origin) {
+        await w.focus()
+        return w.navigate(url)
+      }
+    }
+    return self.clients.openWindow(url)
+  })())
+})

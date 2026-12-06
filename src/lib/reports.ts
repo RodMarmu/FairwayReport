@@ -2,7 +2,8 @@
 // n'a pas de réseau (fréquent sur un parcours) et envoyés dès le retour de la connexion.
 // L'envoi passe par la fonction submit_report de Supabase, qui regroupe les doublons.
 import { useSyncExternalStore } from 'react'
-import { supabase, TENANT_SLUG } from './supabase'
+import { supabase } from './supabase'
+import { currentSlug } from './useTenant'
 import { playerToken } from './player'
 
 export type Report = {
@@ -53,7 +54,9 @@ export function useReports(): Report[] {
 }
 
 export function addReport(r: Omit<Report, 'id' | 'createdAt' | 'status' | 'tenantId'>) {
-  const report: Report = { ...r, tenantId: TENANT_SLUG, id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: 'en_attente' }
+  const tenantId = currentSlug()
+  if (!tenantId) throw new Error('Choisissez d\'abord votre golf')
+  const report: Report = { ...r, tenantId, id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: 'en_attente' }
   save([report, ...cache])
   void flushQueue()
   return report
@@ -73,6 +76,8 @@ async function sendReport(r: Report): Promise<number> {
     p_description: r.description, p_photo_path: photoPath, p_player_token: playerToken,
   })
   if (error) throw error
+  // Danger immédiat : la direction est prévenue tout de suite sur son téléphone.
+  if (r.category === 'danger') void supabase.functions.invoke('danger-alert', { body: { report_id: r.id } }).catch(() => {})
   // Déduplication par IA en arrière-plan : le résultat remonte ensuite via syncStatuses().
   void supabase.functions.invoke('ai-dedup', { body: { report_id: r.id } })
     .then(() => setTimeout(() => void syncStatuses(), 500))
@@ -106,10 +111,13 @@ export async function syncStatuses() {
   if (syncing || !navigator.onLine || !cache.some((r) => r.status === 'envoye')) return
   syncing = true
   try {
-    const { data, error } = await supabase.rpc('my_reports', { p_tenant_slug: TENANT_SLUG, p_player_token: playerToken })
-    if (error || !data) return
-    const byId = new Map((data as { report_id: string; status: Report['ticketStatus']; report_count: number; resolved_at: string | null }[])
-      .map((d) => [d.report_id, d]))
+    // Un appel par golf où le joueur a signalé quelque chose.
+    type Row = { report_id: string; status: Report['ticketStatus']; report_count: number; resolved_at: string | null }
+    const slugs = [...new Set(cache.filter((r) => r.status === 'envoye').map((r) => r.tenantId))]
+    const results = await Promise.all(slugs.map((slug) =>
+      supabase.rpc('my_reports', { p_tenant_slug: slug, p_player_token: playerToken })))
+    if (results.some((x) => x.error || !x.data)) return
+    const byId = new Map(results.flatMap((x) => x.data as Row[]).map((d) => [d.report_id, d]))
     let changed = false
     const next = cache.map((r) => {
       const d = byId.get(r.id)

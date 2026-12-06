@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { PwaBanners } from './pwa/PwaBanners'
 import { useTenant } from './lib/useTenant'
 import { PlayerHome } from './pages/PlayerHome'
@@ -10,6 +10,12 @@ import { Tickets } from './pages/direction/Tickets'
 import { TicketDetail } from './pages/direction/TicketDetail'
 import { ClubAdmin } from './pages/direction/ClubAdmin'
 import { GolfSettings } from './pages/direction/GolfSettings'
+import { GolfPicker } from './pages/GolfPicker'
+
+// Les pages joueur ont besoin d'un golf : sinon, on commence par le choisir.
+function NeedGolf({ children }: { children: React.ReactElement }) {
+  return useTenant() ? children : <Navigate to="/golf" replace />
+}
 
 export default function App() {
   const tenant = useTenant()
@@ -17,15 +23,16 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <span className="brand">⛳ FairwayReport</span>
-        <span className="tenant">{tenant?.name ?? ''}</span>
+        <Link className="tenant" to="/golf" title="Changer de golf">{tenant ? `${tenant.name} ▾` : 'Choisir un golf'}</Link>
       </header>
       <PwaBanners />
       <main className="content">
         <Routes>
-          <Route path="/" element={<PlayerHome />} />
-          <Route path="/signaler" element={<ReportForm />} />
-          <Route path="/club" element={<ClubNews />} />
-          <Route path="/jeu" element={<Game />} />
+          <Route path="/" element={<NeedGolf><PlayerHome /></NeedGolf>} />
+          <Route path="/golf" element={<GolfPicker />} />
+          <Route path="/signaler" element={<NeedGolf><ReportForm /></NeedGolf>} />
+          <Route path="/club" element={<NeedGolf><ClubNews /></NeedGolf>} />
+          <Route path="/jeu" element={<NeedGolf><Game /></NeedGolf>} />
           <Route path="/direction" element={<DirectionLayout />}>
             <Route index element={<Tickets />} />
             <Route path="tickets/:id" element={<TicketDetail />} />

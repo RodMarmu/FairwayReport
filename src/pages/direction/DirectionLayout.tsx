@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../../lib/useSession'
-import { useTenant, type Tenant } from '../../lib/useTenant'
+import { setTenant, TENANT_COLUMNS, useTenant, type Tenant } from '../../lib/useTenant'
 
-export type DirectionContext = { tenant: Tenant; role: 'direction' | 'staff'; userId: string }
+export type DirectionContext = {
+  tenant: Tenant; role: 'direction' | 'staff'; userId: string
+  /** Après modification du golf dans les réglages. */
+  updateTenant: (t: Tenant) => void
+}
 
 function Login() {
   const [email, setEmail] = useState('')
@@ -31,45 +35,67 @@ function Login() {
   )
 }
 
+type Membership = { role: 'direction' | 'staff'; tenant: Tenant }
+const PICK = 'fr.direction.tenant'
+
 export function DirectionLayout() {
   const { session, loading } = useSession()
-  const tenant = useTenant()
-  const [role, setRole] = useState<'direction' | 'staff' | null | undefined>(undefined)
+  const playerTenant = useTenant()
+  const [members, setMembers] = useState<Membership[] | undefined>(undefined)
+  const [picked, setPicked] = useState(() => localStorage.getItem(PICK))
 
+  // Golfs gérés par ce compte (indépendant du golf choisi côté joueur).
   useEffect(() => {
-    if (!session || !tenant) return
+    if (!session) return
     let alive = true
-    supabase.from('tenant_members').select('role').eq('tenant_id', tenant.id).eq('user_id', session.user.id).maybeSingle()
-      .then(({ data }) => { if (alive) setRole((data?.role as 'direction' | 'staff') ?? null) })
+    supabase.from('tenant_members').select(`role, tenants(${TENANT_COLUMNS})`).eq('user_id', session.user.id)
+      .then(({ data }) => {
+        if (!alive) return
+        const rows = (data ?? []) as unknown as { role: Membership['role']; tenants: Tenant | null }[]
+        setMembers(rows.filter((r) => r.tenants).map((r) => ({ role: r.role, tenant: r.tenants! }))
+          .sort((a, b) => a.tenant.name.localeCompare(b.tenant.name)))
+      })
     return () => { alive = false }
-  }, [session, tenant])
+  }, [session])
 
   if (loading) return null
   if (!session) return <Login />
-  if (!tenant || role === undefined) return <p className="muted">Chargement…</p>
-  if (role === null) {
+  if (members === undefined) return <p className="muted">Chargement…</p>
+  if (members.length === 0) {
     return (
       <div className="card">
         <h2>Accès en attente</h2>
-        <p>Le compte <strong>{session.user.email}</strong> n'est pas encore rattaché à {tenant.name}.</p>
+        <p>Le compte <strong>{session.user.email}</strong> n'est encore rattaché à aucun golf.</p>
         <p className="muted small">Un administrateur doit l'ajouter (fichier <code>supabase/setup-rattacher-direction.sql</code>).</p>
         <button className="link" onClick={() => void supabase.auth.signOut()}>Se déconnecter</button>
       </div>
     )
   }
 
-  const ctx: DirectionContext = { tenant, role, userId: session.user.id }
+  const current = members.find((m) => m.tenant.id === picked)
+    ?? members.find((m) => m.tenant.slug === playerTenant?.slug) ?? members[0]
+  const pick = (id: string) => { localStorage.setItem(PICK, id); setPicked(id) }
+  const updateTenant = (t: Tenant) => {
+    setMembers(members.map((m) => (m.tenant.id === t.id ? { ...m, tenant: t } : m)))
+    if (t.slug === playerTenant?.slug) setTenant(t)
+  }
+  const ctx: DirectionContext = { tenant: current.tenant, role: current.role, userId: session.user.id, updateTenant }
   return (
     <>
+      {members.length > 1 && (
+        <select className="golf-switch" value={current.tenant.id} onChange={(e) => pick(e.target.value)} aria-label="Golf géré">
+          {members.map((m) => <option key={m.tenant.id} value={m.tenant.id}>{m.tenant.name}</option>)}
+        </select>
+      )}
       <div className="row-between">
         <nav className="subnav" aria-label="Back office">
           <NavLink to="/direction" end>Tickets</NavLink>
           <NavLink to="/direction/club">Vie du club</NavLink>
-          {role === 'direction' && <NavLink to="/direction/golf">Golf</NavLink>}
+          {current.role === 'direction' && <NavLink to="/direction/golf">Golf</NavLink>}
         </nav>
         <button className="link small" onClick={() => void supabase.auth.signOut()}>Déconnexion</button>
       </div>
-      <Outlet context={ctx} />
+      <Outlet key={current.tenant.id} context={ctx} />
     </>
   )
 }

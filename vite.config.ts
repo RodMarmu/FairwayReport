@@ -37,6 +37,8 @@ export default defineConfig({
         // Toutes les routes de la SPA retombent sur index.html, y compris hors-ligne.
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Notifications push (alertes danger de la direction) : voir public/push-sw.js.
+        importScripts: ['push-sw.js'],
         runtimeCaching: [
           {
             // Images distantes (photos de signalements, actus du club) : cache d'abord.

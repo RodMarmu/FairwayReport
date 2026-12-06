@@ -6,6 +6,7 @@ import { categoryOf } from '../data/demo'
 import { fmtDate, KIND, usePosts } from '../lib/posts'
 import { levelOf, POINTS, useProfile } from '../lib/player'
 import { useTenant } from '../lib/useTenant'
+import { NearbyGolfBanner } from './NearbyGolfBanner'
 
 const COURSE = {
   ouvert: { cls: 'pill-open', label: '● Ouvert' },
@@ -25,8 +26,8 @@ function statusPill(r: Report) {
 
 export function PlayerHome() {
   const { canInstall, install, showIosHint } = useInstallPrompt()
-  const reports = useReports()
   const tenant = useTenant()
+  const reports = useReports().filter((r) => r.tenantId === tenant?.slug)
   const { posts } = usePosts(tenant?.id)
   const { profile } = useProfile()
   const [params, setParams] = useSearchParams()
@@ -44,6 +45,7 @@ export function PlayerHome() {
 
   return (
     <>
+      <NearbyGolfBanner />
       {thanks && (
         <div className="card celebrate">
           <span className="ic">🎉</span>

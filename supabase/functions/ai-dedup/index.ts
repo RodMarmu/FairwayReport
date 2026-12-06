@@ -168,5 +168,11 @@ Deno.serve(async (req) => {
     p_urgent: decision.urgent === true,
   })
   if (error) return json({ error: error.message }, 500)
+  // L'IA a repéré un danger pour les personnes : alerte immédiate de la direction (une seule fois par ticket).
+  if (decision.urgent === true && finalTicket) {
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/danger-alert`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket_id: finalTicket }),
+    }).catch(() => {})
+  }
   return json({ status: 'ok', ticket_id: finalTicket, merged: target !== null && target !== assigned, confidence })
 })

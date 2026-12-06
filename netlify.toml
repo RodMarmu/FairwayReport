@@ -9,7 +9,6 @@
   # Ne jamais mettre ici la clé secrète Supabase (sb_secret_…).
   VITE_SUPABASE_URL = "https://depmqzvbfrfgkbbievvn.supabase.co"
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_m1wuxAWfBwDwsUItgs0gVA_oCbwjSj6"
-  VITE_TENANT_SLUG = "vallee-verte"
 
 # Application à page unique : toutes les routes renvoient index.html.
 [[redirects]]
@@ -21,6 +20,10 @@
 # sinon les mises à jour n'arrivent pas.
 [[headers]]
   for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/push-sw.js"
   [headers.values]
     Cache-Control = "no-cache"
 [[headers]]

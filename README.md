@@ -27,6 +27,9 @@ npm run preview    # sert le build sur http://localhost:4173 pour tester l'insta
 - **Suivi joueur** : chaque signalement affiche l'état du ticket (envoyé, pris en compte, en cours, résolu) et un message « problème résolu, merci » apparaît quand la direction le clôture.
 - **Gamification** : joueur identifié par un jeton secret stocké sur le téléphone (pas de compte), pseudo modifiable, points (+10 signalement, +5 photo, +5 premier à signaler, +5 quand c'est résolu ; un même problème ne compte qu'une fois, 10 par jour max), niveaux, badges, classement du club (mois / depuis le début).
 - **Déduplication par IA** : après chaque envoi, la fonction serveur `supabase/functions/ai-dedup` (Claude Haiku 5.5 par défaut, modèle réglable via le secret `AI_MODEL`) compare le signalement (texte + photo) aux tickets ouverts du même trou : regroupement dans le bon ticket même si la catégorie diffère, séparation de deux problèmes distincts (ex. bunker gauche / droit), résumé du ticket pour la direction et escalade en urgent si danger. Sans clé `ANTHROPIC_API_KEY`, la règle simple trou + catégorie s'applique.
+- **Choix du golf par géolocalisation** : au premier lancement, l'appli cherche les golfs autour du joueur (`find_golfs`). Un seul golf à moins de 3 km → choisi d'office ; plusieurs → liste à choisir ; aucun ou position refusée → golfs les plus proches + recherche par nom ou ville. Le nom du golf en haut de l'écran permet d'en changer, et un bandeau propose de changer si le joueur se trouve sur un autre golf. La direction renseigne la position du golf dans Direction → Golf (« Utiliser ma position »).
+- **Alertes danger** : un signalement « Danger immédiat » (ou jugé dangereux par l'IA) envoie une notification push aux téléphones de la direction abonnés (Direction → « Activer »), qui ouvre directement le ticket. Fonction serveur `supabase/functions/danger-alert` (clés VAPID créées automatiquement, un ticket n'est alerté qu'une fois). Sur iPhone, il faut l'appli installée sur l'écran d'accueil.
+- **Plusieurs golfs côté direction** : un compte rattaché à plusieurs golfs choisit le golf géré en haut du back office.
 - **Écrans** : accueil joueur, formulaire de signalement (trou, catégorie, photo compressée, description), vie du club (contenu de démo), espace direction avec connexion par lien e-mail et tableau de bord en direct (statut des tickets, compteur de signalements, urgents en tête).
 
 ## Mise en ligne (Netlify)
@@ -50,10 +53,11 @@ Pour donner l'accès direction à un compte : se connecter une fois sur `/direct
 
 ```bash
 npx supabase login
-npx supabase functions deploy ai-dedup --project-ref depmqzvbfrfgkbbievvn
+npx supabase functions deploy ai-dedup --project-ref depmqzvbfrfgkbbievvn --use-api
+npx supabase functions deploy danger-alert --project-ref depmqzvbfrfgkbbievvn --use-api
 ```
 
-Puis ajouter le secret `ANTHROPIC_API_KEY` dans Supabase → Edge Functions → Secrets.
+Puis ajouter le secret `ANTHROPIC_API_KEY` dans Supabase → Edge Functions → Secrets (pour `ai-dedup` ; `danger-alert` n'a besoin d'aucun secret).
 
 ## Icônes
 

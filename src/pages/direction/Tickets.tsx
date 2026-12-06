@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { categoryOf } from '../../data/demo'
 import { supabase } from '../../lib/supabase'
 import type { DirectionContext } from './DirectionLayout'
+import { AlertsCard } from './AlertsCard'
 
 export type Status = 'nouveau' | 'pris_en_compte' | 'en_cours' | 'resolu'
 export const STATUS_LABEL: Record<Status, string> = {
@@ -58,6 +59,7 @@ export function Tickets() {
 
   return (
     <>
+      <AlertsCard tenantId={tenant.id} />
       {error && <p className="error">{error}</p>}
       <div className="kpis">
         <div className="card kpi"><div className="muted small">Tickets ouverts</div><strong>{open.length}</strong></div>
