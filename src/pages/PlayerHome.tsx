@@ -109,7 +109,7 @@ export function PlayerHome() {
         )}
       </div>
 
-      {tenant?.opening_hours && <HoursCard hours={tenant.opening_hours} />}
+      {tenant?.opening_hours && <HoursCard hours={tenant.opening_hours} exceptions={tenant.hours_exceptions ?? []} />}
 
       {closures.map((c) => (
         <div key={c.id} className="card row closure">

@@ -6,9 +6,10 @@ import { CONDITIONS, isGood, type Conditions } from '../../data/conditions'
 import { tenantColumns, type CourseStatus, type Tenant } from '../../lib/useTenant'
 import type { DirectionContext } from './DirectionLayout'
 import { HoursEditor } from './HoursEditor'
+import { ExceptionsEditor } from './ExceptionsEditor'
 import { CategoriesEditor } from './CategoriesEditor'
 import type { Category } from '../../lib/categories'
-import type { OpeningHours } from '../../data/hours'
+import type { HoursException, OpeningHours } from '../../data/hours'
 
 const STATUS: { id: CourseStatus; label: string; icon: string }[] = [
   { id: 'ouvert', label: 'Ouvert', icon: '🟢' },
@@ -31,6 +32,7 @@ export function GolfSettings() {
   const [info, setInfo] = useState({ name: tenant.name, city: tenant.city ?? '', holes: tenant.holes })
   const [pos, setPos] = useState({ lat: tenant.lat, lng: tenant.lng })
   const [hours, setHours] = useState<OpeningHours>(tenant.opening_hours ?? {})
+  const [exceptions, setExceptions] = useState<HoursException[]>(tenant.hours_exceptions ?? [])
   const [cats, setCats] = useState<Category[] | null>(tenant.categories ?? null)
   const [save, setSave] = useState<Save>('idle')
   const [error, setError] = useState<string>()
@@ -154,6 +156,8 @@ export function GolfSettings() {
           <h2>Horaires d'ouverture</h2>
         </div>
         <HoursEditor value={hours} onChange={(h) => { setHours(h); patch({ opening_hours: h }, 800) }} />
+        <ExceptionsEditor value={exceptions} facilities={Object.keys(hours)}
+          onChange={(x) => { setExceptions(x); patch({ hours_exceptions: x }, 0) }} />
       </section>
 
       <section className="panel">

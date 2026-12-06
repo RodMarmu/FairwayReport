@@ -341,3 +341,15 @@ p { margin: 4px 0; }
 .switch { display: flex; align-items: center; gap: 10px; font-size: 13.5px; cursor: pointer; }
 .switch input { width: 20px; height: 20px; accent-color: var(--brand); }
 .icon-btn { border: 0; background: #f0efea; border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 15px; }
+.exceptions { margin-top: 14px; border-top: 1px solid var(--grid); padding-top: 4px; }
+.ex-list { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.ex-list li { display: flex; align-items: center; gap: 8px; background: #fdf0ef; border-radius: 10px; padding: 8px 10px; }
+.ex-list .x { border: 0; background: none; color: var(--muted); cursor: pointer; }
+.ex-form { display: flex; flex-direction: column; gap: 10px; background: #f7f6f2; border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+.ex-form label { font-size: 12px; font-weight: 700; color: var(--text-2); display: flex; flex-direction: column; gap: 4px; }
+.ex-form input[type=date], .ex-form input.full { border: 0; background: #fff; border-radius: 10px; padding: 9px 10px; font: inherit; font-size: 15px; width: 100%; }
+.ex-form .fac-add { margin: 0; background: none; padding: 0; }
+.fac-add button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ex-form .days .slot select.time { background: #fff; }
+.hours-alert { font-size: 12.5px; color: #8c1d18; background: #fdf0ef; border-radius: 8px; padding: 6px 9px; margin-top: 8px; }
+.ex-form .two-cols > label { min-width: 0; } .ex-form input[type=date] { min-width: 0; box-sizing: border-box; }

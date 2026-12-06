@@ -15,10 +15,12 @@ export type Tenant = {
   opening_hours: Record<string, Record<string, [string, string][]>>
   /** Catégories propres au golf (null = catégories par défaut). */
   categories: Category[] | null
+  /** Fermetures exceptionnelles / horaires spéciaux (voir src/data/hours.ts). */
+  hours_exceptions: { id: string; from: string; to: string; facilities: string[]; slots: [string, string][]; note: string }[]
 }
-export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active, course_conditions, opening_hours, categories'
+export const TENANT_COLUMNS = 'id, slug, name, holes, course_status, course_message, city, lat, lng, active, course_conditions, opening_hours, categories, hours_exceptions'
 // Colonnes récentes : si un script SQL n'est pas encore appliqué, on lit sans elles.
-const OPTIONAL = ['active', 'course_conditions', 'opening_hours', 'categories']
+const OPTIONAL = ['active', 'course_conditions', 'opening_hours', 'categories', 'hours_exceptions']
 let missing = new Set<string>()
 /** Colonnes de tenants à lire (sans celles qui n'existent pas encore en base). */
 export const tenantColumns = (): string => TENANT_COLUMNS.split(', ').filter((c) => !missing.has(c)).join(', ')
@@ -46,7 +48,7 @@ registerCategories(current?.categories)
 const listeners = new Set<() => void>()
 
 export function setTenant(t: Tenant) {
-  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true, course_conditions: t.course_conditions ?? {}, opening_hours: t.opening_hours ?? {}, categories: t.categories ?? null }
+  current = { ...t, city: t.city ?? '', lat: t.lat ?? null, lng: t.lng ?? null, active: t.active ?? true, course_conditions: t.course_conditions ?? {}, opening_hours: t.opening_hours ?? {}, categories: t.categories ?? null, hours_exceptions: t.hours_exceptions ?? [] }
   registerCategories(current.categories)
   localStorage.setItem(KEY, JSON.stringify(current))
   listeners.forEach((l) => l())

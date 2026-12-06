@@ -6,7 +6,7 @@ const TIMES = Array.from({ length: 77 }, (_, i) => {
   const m = 5 * 60 + i * 15
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 })
-function TimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+export function TimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const options = TIMES.includes(value) ? TIMES : [value, ...TIMES]
   return (
     <select className="time" value={value} aria-label={label} onChange={(e) => onChange(e.target.value)}>
