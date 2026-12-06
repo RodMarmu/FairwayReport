@@ -13,7 +13,15 @@ export type DirectionContext = {
 function Login() {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
-  const [error, setError] = useState<string>()
+  // Retour d'un lien de connexion refusé (expiré ou déjà utilisé) : Supabase le signale dans l'URL.
+  const [error, setError] = useState<string | undefined>(() => {
+    const h = new URLSearchParams(window.location.hash.slice(1))
+    if (!h.get('error')) return undefined
+    history.replaceState(null, '', window.location.pathname)
+    return h.get('error_code') === 'otp_expired'
+      ? 'Ce lien de connexion a expiré ou a déjà été utilisé. Demandez-en un nouveau et ouvrez uniquement le dernier e-mail reçu.'
+      : h.get('error_description') ?? 'Connexion impossible.'
+  })
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(undefined)

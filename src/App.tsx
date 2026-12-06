@@ -17,6 +17,9 @@ function NeedGolf({ children }: { children: React.ReactElement }) {
   return useTenant() ? children : <Navigate to="/golf" replace />
 }
 
+// Un lien de connexion refusé revient sur l'accueil avec l'erreur dans l'URL : on l'affiche dans l'espace Direction.
+if (location.pathname === '/' && /[#&]error=/.test(location.hash)) history.replaceState(null, '', '/direction' + location.hash)
+
 export default function App() {
   const tenant = useTenant()
   return (
