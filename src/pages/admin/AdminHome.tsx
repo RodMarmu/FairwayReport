@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { daysLeft, euros, fmtDay, FOUNDER_SEATS, PLANS, STATUS } from '../../lib/features'
-import { ACTION, fetchGolfs, fetchJournal, fetchOverview, trialAlert, validateGolf, type AdminGolf, type JournalRow, type Overview } from './adminApi'
+import { ACTION, fmtDelay, fetchGolfs, fetchJournal, fetchOverview, trialAlert, validateGolf, type AdminGolf, type JournalRow, type Overview } from './adminApi'
 
 type Filter = 'tous' | 'en_attente' | 'essai' | 'fin_essai' | 'actif' | 'suspendu' | 'fondateurs'
 const FILTERS: { id: Filter; label: string; test: (g: AdminGolf) => boolean }[] = [
@@ -25,6 +25,60 @@ export function StatusPill({ g }: { g: AdminGolf }) {
   const t = trialAlert(g)
   if (t === 'termine') return <span className="pill pill-crit">Essai terminé</span>
   return <span className={`pill ${STATUS[g.status].cls}`}>{STATUS[g.status].label}</span>
+}
+
+type SortKey = 'name' | 'reports_30d' | 'resolved_30d' | 'median_days_90d' | 'active_players_30d' | 'open_tickets' | 'last_team_action_at'
+const COLS: { id: SortKey; label: string }[] = [
+  { id: 'name', label: 'Golf' }, { id: 'reports_30d', label: 'Signal. 30 j' }, { id: 'resolved_30d', label: 'Résolus 30 j' },
+  { id: 'median_days_90d', label: 'Délai médian' }, { id: 'active_players_30d', label: 'Joueurs 30 j' },
+  { id: 'open_tickets', label: 'Ouverts' }, { id: 'last_team_action_at', label: 'Équipe vue' },
+]
+const sinceDays = (iso: string | null | undefined) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 864e5) : null)
+
+// Tableau comparatif des golfs en service (essai ou actif), triable par colonne.
+function Compare({ golfs }: { golfs: AdminGolf[] }) {
+  const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: 'reports_30d', desc: true })
+  const rows = golfs.filter((g) => g.status === 'essai' || g.status === 'actif')
+  const val = (g: AdminGolf, k: SortKey): number | string => {
+    if (k === 'name') return g.name
+    if (k === 'last_team_action_at') return g.last_team_action_at ? new Date(g.last_team_action_at).getTime() : 0
+    return Number(g[k] ?? -1)
+  }
+  rows.sort((a, b) => {
+    const x = val(a, sort.k), y = val(b, sort.k)
+    const c = typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number)
+    return sort.desc ? -c : c
+  })
+  if (rows.length === 0) return null
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>Comparer les golfs</h2><span className="muted small">touchez un titre pour trier</span></div>
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead><tr>{COLS.map((c) => (
+            <th key={c.id} onClick={() => setSort({ k: c.id, desc: sort.k === c.id ? !sort.desc : c.id !== 'name' })}>
+              {c.label}{sort.k === c.id ? (sort.desc ? ' ↓' : ' ↑') : ''}
+            </th>
+          ))}</tr></thead>
+          <tbody>{rows.map((g) => {
+            const quiet = sinceDays(g.last_team_action_at)
+            return (
+              <tr key={g.id}>
+                <td><Link to={`/admin/golf/${g.id}`}>{g.name}</Link></td>
+                <td>{g.reports_30d}</td>
+                <td>{g.resolved_30d ?? '—'}</td>
+                <td>{fmtDelay(g.median_days_90d)}</td>
+                <td>{g.active_players_30d ?? '—'}</td>
+                <td>{g.open_tickets}</td>
+                <td className={quiet !== null && quiet > 14 && g.open_tickets > 0 ? 'bad' : ''}>{quiet === null ? 'jamais' : quiet === 0 ? 'aujourd\'hui' : `il y a ${quiet} j`}</td>
+              </tr>
+            )
+          })}</tbody>
+        </table>
+      </div>
+      <p className="hint">« Équipe vue » : dernière action de la direction ou du terrain sur un ticket. En rouge : plus de 14 jours avec des problèmes ouverts.</p>
+    </section>
+  )
 }
 
 export function AdminHome() {
@@ -64,7 +118,7 @@ export function AdminHome() {
   return (
     <div className="dir-page">
       <section className="panel">
-        <div className="panel-head"><h2>🛡️ Super admin</h2><span className="muted small">Toute la plateforme</span></div>
+        <div className="panel-head"><h2>Tableau de bord</h2><span className="muted small">Toute la plateforme</span></div>
         <div className="tiles-kpi">
           <div className="kpi-tile"><span>Revenu mensuel</span><strong>{euros(ov.mrr)}</strong><em>HT, {ov.actif} golf{ov.actif > 1 ? 's' : ''} actif{ov.actif > 1 ? 's' : ''}{ov.mrr_essais ? ` · ${euros(ov.mrr_essais)} en essai` : ''}</em></div>
           <div className="kpi-tile"><span>Golfs</span><strong>{ov.golfs}</strong><em>{ov.essai} en essai · {ov.suspendu} suspendu{ov.suspendu > 1 ? 's' : ''}</em></div>
@@ -99,10 +153,7 @@ export function AdminHome() {
       )}
 
       <section className="panel">
-        <div className="panel-head">
-          <h2>Golfs</h2>
-          <Link to="/admin/nouveau" className="btn small">＋ Inscrire un golf</Link>
-        </div>
+        <div className="panel-head"><h2>Golfs</h2></div>
         <input className="full" type="search" placeholder="Nom, ville, e-mail de la direction…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un golf" />
         <div className="quick">
           {FILTERS.map((f) => {
@@ -135,6 +186,8 @@ export function AdminHome() {
           </ul>
         )}
       </section>
+
+      <Compare golfs={golfs} />
 
       {ov.recommandes.length > 0 && (
         <section className="panel">

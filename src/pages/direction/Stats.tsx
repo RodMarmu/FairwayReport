@@ -17,7 +17,7 @@ const median = (xs: number[]) => {
 const fmtDays = (d: number | null) => d === null ? '—' : d < 1 ? `${Math.max(1, Math.round(d * 24))} h` : `${d.toFixed(d < 10 ? 1 : 0).replace('.', ',')} j`
 
 // Barres horizontales : une seule série (une teinte), valeur écrite au bout de la barre.
-function HBars({ rows }: { rows: { key: string; label: string; value: number; hint?: string }[] }) {
+export function HBars({ rows }: { rows: { key: string; label: string; value: number; hint?: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   if (!rows.length) return <p className="muted small">Pas encore de données.</p>
   return (
@@ -34,7 +34,7 @@ function HBars({ rows }: { rows: { key: string; label: string; value: number; hi
 }
 
 // Colonnes par mois, avec infobulle au survol / toucher.
-function Months({ data }: { data: { key: string; label: string; value: number }[] }) {
+export function Months({ data }: { data: { key: string; label: string; value: number }[] }) {
   const [hover, setHover] = useState<number>()
   const max = Math.max(1, ...data.map((d) => d.value))
   return (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useSession } from '../../lib/useSession'
 import { registerCategories } from '../../lib/categories'
@@ -79,6 +79,8 @@ export function Login({ title = 'Espace direction', redirect = '/direction', int
 
 type Membership = { role: 'direction' | 'staff'; tenant: Tenant; asAdmin?: boolean }
 export const PICK = 'fr.direction.tenant'
+/** Golf ouvert depuis l'administration de la plateforme (pour cet onglet seulement). */
+export const ADMIN_GOLF = 'gp.admin.golf'
 
 export function DirectionLayout() {
   const { session, loading } = useSession()
@@ -88,6 +90,8 @@ export function DirectionLayout() {
   const [picked, setPicked] = useState(() => localStorage.getItem(PICK))
   const [superAdmin, setSuperAdmin] = useState(false)
   const [adminGolf, setAdminGolf] = useState<Membership | null>(null)
+  const [adminPick, setAdminPick] = useState(() => sessionStorage.getItem(ADMIN_GOLF))
+  const navigate = useNavigate()
   const [plan, setPlan] = useState<GolfPlan | null>(null)
 
   // Golfs gérés par ce compte (indépendant du golf choisi côté joueur).
@@ -116,9 +120,9 @@ export function DirectionLayout() {
 
   // Super admin : golf ouvert depuis l'espace super admin, sans en être membre.
   useEffect(() => {
-    if (!superAdmin || !picked || !members || members.some((m) => m.tenant.id === picked)) { setAdminGolf(null); return }
+    if (!superAdmin || !adminPick || !members) { setAdminGolf(null); return }
     let alive = true
-    const load = () => supabase.from('tenants').select(tenantColumns()).eq('id', picked).maybeSingle()
+    const load = () => supabase.from('tenants').select(tenantColumns()).eq('id', adminPick).maybeSingle()
     void (async () => {
       let r = await load()
       for (let i = 0; i < 3 && isMissingColumn(r.error); i++) r = await load()
@@ -127,9 +131,10 @@ export function DirectionLayout() {
       setAdminGolf({ role: 'direction', tenant: r.data as unknown as Tenant, asAdmin: true })
     })()
     return () => { alive = false }
-  }, [superAdmin, picked, members])
+  }, [superAdmin, adminPick, members])
 
-  const all = adminGolf ? [...(members ?? []), adminGolf] : members
+  // Ouvert depuis l'administration : ce golf seul, en mode administrateur.
+  const all = adminGolf ? [adminGolf] : members
   const current = all?.find((m) => m.tenant.id === picked)
     ?? all?.find((m) => m.tenant.slug === playerTenant?.slug) ?? all?.[0]
   const currentId = current?.tenant.id
@@ -154,7 +159,6 @@ export function DirectionLayout() {
         <p>Le compte <strong>{session.user.email}</strong> n'est encore rattaché à aucun golf.</p>
         <p className="muted small">Si vous faites partie de l'équipe d'un golf, demandez à sa direction de vous inviter avec cette adresse e-mail.</p>
         <p><Link className="btn" to="/inscription">Inscrire mon golf</Link></p>
-        {superAdmin && <p><Link className="btn" to="/admin">⚙️ Espace super admin</Link></p>}
         <button className="link" onClick={() => void supabase.auth.signOut()}>Se déconnecter</button>
       </div>
     )
@@ -170,21 +174,21 @@ export function DirectionLayout() {
   const ctx: DirectionContext = { tenant: current.tenant, role: current.role, userId: session.user.id, updateTenant, has, superAdmin }
   const list = all ?? []
   const leaveAdmin = () => {
-    const own = members[0]?.tenant.id
-    if (own) pick(own); else { localStorage.removeItem(PICK); setPicked(null) }
+    const id = current.tenant.id
+    sessionStorage.removeItem(ADMIN_GOLF); setAdminPick(null)
+    navigate(`/admin/golf/${id}`)
   }
   return (
     <>
       {current.asAdmin && (
         <div className="card plan-banner admin">
-          <span className="grow">🛡️ Mode super admin : vous agissez comme la direction de <strong>{current.tenant.name}</strong>.</span>
-          <Link className="link small" to={`/admin/golf/${current.tenant.id}`}>Fiche</Link>
-          <button className="link small" onClick={leaveAdmin}>Quitter</button>
+          <span className="grow">🛡️ Administration GolfPulse : vous agissez comme la direction de <strong>{current.tenant.name}</strong>.</span>
+          <button className="link small" onClick={leaveAdmin}>Revenir à l'administration</button>
         </div>
       )}
       {list.length > 1 && (
         <select className="golf-switch" value={current.tenant.id} onChange={(e) => pick(e.target.value)} aria-label="Golf géré">
-          {list.map((m) => <option key={m.tenant.id} value={m.tenant.id}>{m.tenant.name}{m.asAdmin ? ' (super admin)' : ''}</option>)}
+          {list.map((m) => <option key={m.tenant.id} value={m.tenant.id}>{m.tenant.name}</option>)}
         </select>
       )}
       <PlanBanner plan={plan} open={has('signalements')} />
@@ -194,7 +198,6 @@ export function DirectionLayout() {
           <NavLink to="/direction/club">Vie du club</NavLink>
           {has('stats') && <NavLink to="/direction/stats">Stats</NavLink>}
           {current.role === 'direction' && <NavLink to="/direction/golf">Golf</NavLink>}
-          {superAdmin && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <button className="icon-btn" title="Déconnexion" aria-label="Déconnexion" onClick={() => void supabase.auth.signOut()}>⏻</button>
       </div>

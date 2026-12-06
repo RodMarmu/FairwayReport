@@ -57,7 +57,7 @@ export function AdminNewGolf() {
 
   return (
     <form className="dir-page" onSubmit={submit}>
-      <Link to="/admin" className="back">‹ Golfs</Link>
+      <Link to="/admin" className="back">‹ Tableau de bord</Link>
       <section className="panel">
         <h2>Inscrire un golf</h2>
         <p className="hint">Pour un golf rencontré en rendez-vous : il est inscrit tout de suite, sans validation. La direction reçoit l'accès en se connectant avec son adresse e-mail.</p>

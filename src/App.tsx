@@ -20,6 +20,7 @@ import { AdminLayout } from './pages/admin/AdminLayout'
 import { AdminHome } from './pages/admin/AdminHome'
 import { AdminGolf } from './pages/admin/AdminGolf'
 import { AdminNewGolf } from './pages/admin/AdminNewGolf'
+import { AdminAdmins } from './pages/admin/AdminAdmins'
 import { hasFeature, type Feature } from './lib/features'
 
 // Les pages joueur ont besoin d'un golf : sinon, on commence par le choisir.
@@ -39,8 +40,20 @@ if (location.pathname === '/' && /[#&]error=/.test(location.hash)) history.repla
 export default function App() {
   const tenant = useTenant()
   const { pathname } = useLocation()
-  const admin = pathname.startsWith('/admin')
-  const pro = pathname === '/pro' || pathname === '/inscription' || admin
+  const pro = pathname === '/pro' || pathname === '/inscription'
+  // Administration de la plateforme : application à part (en-tête, connexion et navigation propres).
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <Routes>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminHome />} />
+          <Route path="golf/:id" element={<AdminGolf />} />
+          <Route path="nouveau" element={<AdminNewGolf />} />
+          <Route path="administrateurs" element={<AdminAdmins />} />
+        </Route>
+      </Routes>
+    )
+  }
   return (
     <div className="app">
       <header className="topbar">
@@ -66,11 +79,6 @@ export default function App() {
             <Route path="golf" element={<GolfSettings />} />
             <Route path="stats" element={<Stats />} />
             <Route path="qr" element={<QrPosters />} />
-          </Route>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<AdminHome />} />
-            <Route path="golf/:id" element={<AdminGolf />} />
-            <Route path="nouveau" element={<AdminNewGolf />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

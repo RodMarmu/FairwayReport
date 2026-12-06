@@ -3,9 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { selectTenant } from '../../lib/useTenant'
 import { euros, FEATURES, fmtDay, FOUNDER_SEATS, PLANS, STATUS, TRIAL_DAYS, type Feature, type Plan, type PlanStatus } from '../../lib/features'
-import { PICK } from '../direction/DirectionLayout'
+import { ADMIN_GOLF } from '../direction/DirectionLayout'
 import { ACTION, fetchGolfs, fetchJournal, validateGolf, type AdminGolf, type JournalRow } from './adminApi'
 import { StatusPill } from './AdminHome'
+import { GolfStatsPanel } from './GolfStatsPanel'
 
 type Form = {
   plan: Plan; status: PlanStatus; trial_ends_at: string; started_at: string; billing: 'mensuel' | 'annuel'
@@ -44,6 +45,7 @@ export function AdminGolf() {
   const [error, setError] = useState<string>()
   const [refusing, setRefusing] = useState(false)
   const [reason, setReason] = useState('')
+  const [tab, setTab] = useState<'stats' | 'offre' | 'journal'>('stats')
 
   const load = useCallback(async () => {
     try {
@@ -95,7 +97,7 @@ export function AdminGolf() {
 
   const openDirection = async () => {
     await supabase.rpc('admin_enter', { p_tenant: g.id })
-    localStorage.setItem(PICK, g.id)
+    sessionStorage.setItem(ADMIN_GOLF, g.id)
     navigate('/direction')
   }
   const openPlayer = async () => {
@@ -104,7 +106,7 @@ export function AdminGolf() {
 
   return (
     <div className="dir-page">
-      <Link to="/admin" className="back">‹ Golfs</Link>
+      <Link to="/admin" className="back">‹ Tableau de bord</Link>
       <section className="panel">
         <div className="panel-head">
           <h2>{g.name}{g.founder && <span className="founder" title="Golf fondateur"> ★</span>}</h2>
@@ -117,11 +119,6 @@ export function AdminGolf() {
           Direction : {g.directors.length ? g.directors.join(', ') : <em>personne (invitation en attente ou aucune)</em>}
           {g.claimed_at && <><br />Inscrit le {fmtDay(g.claimed_at)}{g.claimed_by_email ? ` par ${g.claimed_by_email}` : ''}{g.validated_at ? `, validé le ${fmtDay(g.validated_at)}` : ''}</>}
         </p>
-        <div className="tiles-kpi">
-          <div className="kpi-tile"><span>Signalements</span><strong>{g.reports_30d}</strong><em>30 jours · {g.reports_total} au total</em></div>
-          <div className="kpi-tile"><span>Tickets ouverts</span><strong>{g.open_tickets}</strong><em>{g.last_report_at ? `dernier le ${fmtDay(g.last_report_at)}` : 'aucun signalement'}</em></div>
-          <div className="kpi-tile"><span>Joueurs</span><strong>{g.players}</strong><em>{g.members} membre{g.members > 1 ? 's' : ''} de l'équipe</em></div>
-        </div>
         <div className="admin-actions wrap">
           <button className="btn small" onClick={() => void openDirection()}>🛡️ Ouvrir l'espace direction</button>
           <button className="btn small ghost" onClick={() => void openPlayer()}>📱 Voir côté joueur</button>
@@ -151,6 +148,15 @@ export function AdminGolf() {
         </section>
       )}
 
+      <div className="seg small-seg admin-tabs">
+        <button type="button" className={`seg-btn ${tab === 'stats' ? 'on' : ''}`} onClick={() => setTab('stats')}>Statistiques</button>
+        <button type="button" className={`seg-btn ${tab === 'offre' ? 'on' : ''}`} onClick={() => setTab('offre')}>Offre et options</button>
+        <button type="button" className={`seg-btn ${tab === 'journal' ? 'on' : ''}`} onClick={() => setTab('journal')}>Journal</button>
+      </div>
+
+      {tab === 'stats' && <GolfStatsPanel id={g.id} />}
+
+      {tab === 'offre' && <>
       <section className="panel">
         <h2>Offre</h2>
         <div className="seg small-seg">
@@ -245,19 +251,22 @@ export function AdminGolf() {
         {error && <p className="error">{error}</p>}
         <button className="btn block" disabled={saving} onClick={() => void save()}>{saving ? 'Enregistrement…' : saved ? '✓ Enregistré' : 'Enregistrer l\'offre et les options'}</button>
       </div>
+      </>}
 
-      {journal.length > 0 && (
-        <details className="panel fold">
-          <summary><div className="grow"><h2>Journal du golf</h2><span className="muted small">{journal.length} action{journal.length > 1 ? 's' : ''}</span></div></summary>
-          <ul className="journal">
-            {journal.map((j, i) => (
-              <li key={i} className="small">
-                <span className="muted">{new Date(j.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>{' '}
-                {ACTION[j.action] ?? j.action}{j.email ? ` · ${j.email}` : ''}
-              </li>
-            ))}
-          </ul>
-        </details>
+      {tab === 'journal' && (
+        <section className="panel">
+          <h2>Journal du golf</h2>
+          {journal.length === 0 ? <p className="muted small">Aucune action de l'administration sur ce golf.</p> : (
+            <ul className="journal">
+              {journal.map((j, i) => (
+                <li key={i} className="small">
+                  <span className="muted">{new Date(j.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>{' '}
+                  {ACTION[j.action] ?? j.action}{j.email ? ` · ${j.email}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   )
