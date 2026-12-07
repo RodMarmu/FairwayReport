@@ -197,6 +197,7 @@ export function DirectionLayout() {
           <NavLink to="/direction" end className={() => (/^\/direction(\/tickets.*)?\/?$/.test(pathname) ? 'active' : '')}>Tickets</NavLink>
           <NavLink to="/direction/club">Vie du club</NavLink>
           {has('stats') && <NavLink to="/direction/stats">Stats</NavLink>}
+          {current.role === 'direction' && <NavLink to="/direction/adherents">Adhérents</NavLink>}
           {current.role === 'direction' && <NavLink to="/direction/golf">Golf</NavLink>}
         </nav>
         <button className="icon-btn" title="Déconnexion" aria-label="Déconnexion" onClick={() => void supabase.auth.signOut()}>⏻</button>

@@ -10,3 +10,7 @@ verify_jwt = false
 # Appelée par l'appli des joueurs (sans compte) et par ai-dedup. Un ticket n'est alerté qu'une fois
 # (claim_alert), et seulement s'il est urgent, non résolu et que son signalement a moins d'une heure.
 verify_jwt = false
+
+[functions.member-invite]
+# Appelée par l'espace direction : la fonction vérifie elle-même le jeton de connexion et le rôle direction.
+verify_jwt = false
