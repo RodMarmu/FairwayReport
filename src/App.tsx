@@ -16,6 +16,8 @@ import { QrEntry } from './pages/QrEntry'
 import { Signup } from './pages/Signup'
 import { Pro } from './pages/Pro'
 import { QrPosters } from './pages/direction/QrPosters'
+import { Adherents } from './pages/direction/Adherents'
+import { Welcome } from './pages/Welcome'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { AdminHome } from './pages/admin/AdminHome'
 import { AdminGolf } from './pages/admin/AdminGolf'
@@ -69,6 +71,7 @@ export default function App() {
           <Route path="/pro" element={<Pro />} />
           <Route path="/inscription" element={<Signup />} />
           <Route path="/t/:slug/:hole?" element={<QrEntry />} />
+          <Route path="/bienvenue/:code" element={<Welcome />} />
           <Route path="/signaler" element={<NeedFeature f="signalements"><ReportForm /></NeedFeature>} />
           <Route path="/club" element={<NeedGolf><ClubNews /></NeedGolf>} />
           <Route path="/jeu" element={<NeedFeature f="classement"><Game /></NeedFeature>} />
@@ -79,6 +82,7 @@ export default function App() {
             <Route path="golf" element={<GolfSettings />} />
             <Route path="stats" element={<Stats />} />
             <Route path="qr" element={<QrPosters />} />
+            <Route path="adherents" element={<Adherents />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
